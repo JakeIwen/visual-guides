@@ -14,6 +14,7 @@
 <nav class="toc" aria-label="Sections">
   <a href="#page">The page and its rows</a>
   <a href="#keep">Keep running</a>
+  <a href="#voice-desk">Voice desk</a>
   <a href="#find">Find sessions</a>
   <a href="#folders">Places and sort</a>
   <a href="#transcripts">Search transcripts</a>
@@ -37,7 +38,7 @@
   <dt>Open</dt><dd>Use the picker's address over Tailscale. The page is at <code>/</code>; old <code>/next/</code> links redirect there. There is no login: anyone on the tailnet who can reach the service can use it.</dd>
   <dt>Kind</dt><dd>A Pi user service with a tmux supervisor, a FastAPI backend, a React + Mantine page and a CLI. The Mac pushes its own session list while awake.</dd>
   <dt>Source</dt><dd><a href="https://github.com/JakeIwen/llm-switchboard">JakeIwen/llm-switchboard</a> · checkout <code>~/dev/llm-switchboard</code>.</dd>
-  <dt>Updated</dt><dd>2026-11-16</dd>
+  <dt>Updated</dt><dd>2026-11-22</dd>
 </dl>
 
 <section id="page">
@@ -103,6 +104,19 @@
     <tr><td class="lead-cell">Error <small><code>error</code></small></td><td data-label="Meaning">The tmux launch failed. Expand for the error detail.</td></tr>
   </tbody></table></div>
   <p class="small">These labels correspond to the supervisor's State enum. <strong>Working</strong>, RAM, <strong>New</strong> and <strong>Queued</strong> are additional badges, not supervisor states. Using <code>/clear</code> inside a kept session creates another id; the supervisor still manages the id originally enabled.</p>
+</section>
+
+<section id="voice-desk">
+  <h2>Voice desk</h2>
+  <p>The tablet page sends a tapped prompt over USB to an enrolled Claude session and displays and speaks its reply. Sends default to off until the tablet round trip passes; use <code>llm-switchboard desk sends on</code> or <code>llm-switchboard desk sends off</code> to change them.</p>
+  <ul class="plain-list">
+    <li><strong>Enroll and start:</strong> run <code>llm-switchboard desk enroll &lt;session id&gt;</code>, then start it by hand with <code>claudepd $(llm-switchboard desk flags) --resume &lt;id&gt;</code> and acknowledge the “Loading development channels” warning. Kept sessions launched by the switchboard are not enrolled yet. The picker's <strong>Desk</strong> badge is read-only.</li>
+    <li><strong>Pair:</strong> the tablet shows a code; on the Pi run <code>llm-switchboard desk pair &lt;code&gt;</code>. A page reload or hub restart requires pairing again. <code>llm-switchboard desk revoke</code> revokes all tablet tokens; add <code>--token &lt;id&gt;</code> to revoke one.</li>
+    <li><strong>Target states:</strong> <strong>Replied before</strong> means this connection has answered a desk request, not that it is necessarily ready now. <strong>Registered, no desk reply yet</strong> is connected without a desk reply; <strong>Unavailable</strong> has no usable connection; <strong>Ambiguous</strong> has multiple connections claiming the session. <strong>Busy</strong> means a request holds the target lock. <strong>Unknown (earlier hub run)</strong> means a lock survived a hub restart and its outcome is unknown.</li>
+    <li><strong>Clear a lock:</strong> check the session first and clear only when the earlier request is finished or lost. Use <strong>Clear after checking the session</strong> on the tablet, or inspect <code>llm-switchboard desk status</code> and run <code>llm-switchboard desk clear &lt;session&gt; &lt;lock id&gt;</code>. A clear can be refused while delivery is in progress or, when delivery cannot be verified, while the session's channel process is still running; stop the session first in that case. Do not blindly retry an unknown request.</li>
+    <li><strong>Text:</strong> after trimming, prompts must be nonempty, at most 4,096 UTF-8 bytes, and cannot start with <code>/</code>, <code>+</code> or <code>!</code>. Control characters are refused except newline and tab; bidirectional controls and Unicode line/paragraph separators are also refused.</li>
+    <li><strong>Troubleshooting:</strong> if the hub is not running, check <code>systemctl --user status llm-switchboard-desk</code>. For the tablet link, check <code>systemctl --user status llm-switchboard-desk-adb</code> and accept the tablet's USB debugging prompt. CLI exit code 4 means the result is unknown; check <code>llm-switchboard desk status</code> before retrying.</li>
+  </ul>
 </section>
 
 <section id="find">
