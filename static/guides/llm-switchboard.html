@@ -15,6 +15,7 @@
   <a href="#page">The page and its rows</a>
   <a href="#keep">Keep running</a>
   <a href="#voice-desk">Voice desk</a>
+  <a href="#conversation">Conversation mode</a>
   <a href="#find">Find sessions</a>
   <a href="#folders">Places and sort</a>
   <a href="#transcripts">Search transcripts</a>
@@ -38,7 +39,7 @@
   <dt>Open</dt><dd>Use the picker's address over Tailscale. The page is at <code>/</code>; old <code>/next/</code> links redirect there. There is no login: anyone on the tailnet who can reach the service can use it.</dd>
   <dt>Kind</dt><dd>A Pi user service with a tmux supervisor, a FastAPI backend, a React + Mantine page and a CLI. The Mac pushes its own session list while awake.</dd>
   <dt>Source</dt><dd><a href="https://github.com/JakeIwen/llm-switchboard">JakeIwen/llm-switchboard</a> · checkout <code>~/dev/llm-switchboard</code>.</dd>
-  <dt>Updated</dt><dd>2026-11-22</dd>
+  <dt>Updated</dt><dd>2026-11-24</dd>
 </dl>
 
 <section id="page">
@@ -109,7 +110,7 @@
 
 <section id="voice-desk">
   <h2>Voice desk</h2>
-  <p>The tablet page sends a tapped prompt over USB to an enrolled Claude session and displays its reply. Sends are off by default.</p>
+  <p>The tablet page sends a tapped prompt over USB to an enrolled Claude session and displays its reply. Sends are off by default. For hands-free use, see <a href="#conversation">conversation mode</a>.</p>
   <ul class="plain-list">
     <li><strong>Tablet setup:</strong> once, install the desk CA certificate on the tablet via <strong>Settings → Security → Install from storage</strong> (a screen lock is required); compare its SHA-256 fingerprint with the one printed by the switchboard setup. Connect the tablet to the Pi by USB; the tablet link unit forwards the port. Open <code>https://localhost:8796/desk</code> in the tablet's Chrome, not the picker. The picker's read-only <strong>Desk</strong> badge is not a link.</li>
     <li><strong>Enroll and start:</strong> enroll an id with <code>llm-switchboard desk enroll &lt;session id&gt;</code> or the tablet's <strong>Settings → Enroll</strong>. The supervisor adds the desk flags to an enrolled kept Pi session at its next launch; enrolling does not restart a running session. Unenrolling stops routing immediately, and the next launch omits the flags. If enrollment cannot be read, the supervisor launches without them. Hand-started sessions use <code>claudepd $(llm-switchboard desk flags) --resume &lt;id&gt;</code>; acknowledge their warning in that terminal.</li>
@@ -122,6 +123,149 @@
     <li><strong>Clear a lock:</strong> check the session first and clear only when the earlier request is finished or lost. Use <strong>Clear after checking the session</strong> on the tablet, then confirm with <strong>Clear this lock</strong>, or inspect <code>llm-switchboard desk status</code> and run <code>llm-switchboard desk clear &lt;session&gt; &lt;lock id&gt;</code>. A clear can be refused while delivery is in progress or, when delivery cannot be verified, while the session's channel process is still running; stop the session first in that case. Do not blindly retry an unknown request.</li>
     <li><strong>Text:</strong> after trimming, prompts must be nonempty, at most 4,096 UTF-8 bytes, and cannot start with <code>/</code>, <code>+</code> or <code>!</code>. Control characters are refused except newline and tab; bidirectional controls and Unicode line/paragraph separators are also refused.</li>
     <li><strong>Troubleshooting:</strong> if the hub is not running, check <code>systemctl --user status llm-switchboard-desk</code>. For the tablet link, check <code>systemctl --user status llm-switchboard-desk-adb</code> and accept the tablet's USB debugging prompt. For an acknowledgement with an unknown result, do not retry; look at the session's pane.</li>
+  </ul>
+</section>
+
+<section id="conversation">
+  <h2>Voice desk: conversation mode</h2>
+  <p>Conversation mode is installed but off: <code>llm-switchboard desk voice off</code> is the default. Turn it on only after the tablet checks and the voice readiness check below pass. Use it parked, on the tablet's own speaker with Bluetooth off. It has not been qualified for driving. The tap flow (<strong>Review</strong>, then <strong>Send</strong>) is unchanged and stays the default.</p>
+
+  <h3>Start</h3>
+  <p>One tap on <strong>Start conversation</strong>, shown under the selected session, starts a conversation with that session. It runs hands-free until it ends. Nothing listens before the tap. Start needs all of these: one paired page (a second paired page is refused), sends on, voice on, and a selected enrolled session that is free (no lock, no outstanding request). The tablet needs speech recognition and a voice. Start also stays unavailable while a tapped send is in progress, while another conversation runs, and for a while after any speech was cut off.</p>
+  <p>When Start is unavailable, the page writes “Start conversation is unavailable: <em>reason</em>.” under it. The reasons:</p>
+  <div class="table-wrap"><table class="stack"><thead><tr><th>Reason shown</th><th>What to do</th></tr></thead><tbody>
+    <tr><td class="lead-cell">the hub has not answered yet</td><td data-label="What to do">Wait for the connection to the hub.</td></tr>
+    <tr><td class="lead-cell">sends are off</td><td data-label="What to do">See <a href="#conversation">Voice readiness check</a>. Sends are switched on temporarily for that check and off again after it, pass or fail; for normal use they are switched on only after the tablet checks and the readiness check have passed.</td></tr>
+    <tr><td class="lead-cell">voice confirm is off</td><td data-label="What to do">See <a href="#conversation">Voice readiness check</a>. Voice is switched on temporarily for that check and off again after it, pass or fail; for normal use it is switched on only after the readiness check has passed.</td></tr>
+    <tr><td class="lead-cell">the hub's lock store failed</td><td data-label="What to do">The hub could not read or write its lock records. Check the hub on the Pi.</td></tr>
+    <tr><td class="lead-cell">the session is not available for sends</td><td data-label="What to do">The session is not enrolled, not connected, or ambiguous. See Target states above.</td></tr>
+    <tr><td class="lead-cell">the session is busy</td><td data-label="What to do">A request or lock holds it. Check the session before clearing a lock.</td></tr>
+    <tr><td class="lead-cell">this tablet has no speech recognition</td><td data-label="What to do">The tablet's browser cannot take part.</td></tr>
+    <tr><td class="lead-cell">this tablet has no voice</td><td data-label="What to do">The tablet has no speech synthesis voice.</td></tr>
+    <tr><td class="lead-cell">a tapped send is still in progress</td><td data-label="What to do">Finish or wait out the tap flow's send.</td></tr>
+    <tr><td class="lead-cell">a conversation is in progress</td><td data-label="What to do">Tap <strong>End conversation</strong> on a running one, then <strong>Close</strong> on its overlay.</td></tr>
+    <tr><td class="lead-cell">the hub has not answered the last conversation's grant request; reload the page if it never does</td><td data-label="What to do">Wait; if it never clears, reload the page and pair again.</td></tr>
+    <tr><td class="lead-cell">the desk may still be speaking; wait until it is quiet</td><td data-label="What to do">Wait. After speech was cut off, Start and Dictate stay unavailable for twice that text's estimated duration and come back by themselves.</td></tr>
+  </tbody></table></div>
+  <p>A tap on Start can still fail at the hub, for example with “the hub refused the conversation: another page is paired; revoke its token first”. That end is silent and shows on screen.</p>
+
+  <h3>The loop</h3>
+  <p>After the tap, the conversation listens, takes your words into a draft, and waits for a command. You say “send it”, the draft goes to the session, the page says “Sent.”, waits, reads the reply aloud, and opens the mic for the next turn. The recognizer's own start tone marks the mic opening. Say one thought, pause for the tone, then say the next. Speech that runs across a restart of the recognizer is lost without a sound.</p>
+  <p>A full-screen overlay covers the page for the whole conversation and shows the session's name, the state in words, the draft and the words being heard, and, once the reply has come, the reply's full text. The page behind it is not reachable. <strong>End conversation</strong> stops it at any time; after the end the same control reads <strong>Close</strong>.</p>
+  <div class="table-wrap"><table class="stack"><thead><tr><th>Overlay shows</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td class="lead-cell">Starting. The mic is closed.</td><td data-label="Meaning">Checking the target and asking the hub for permission.</td></tr>
+    <tr><td class="lead-cell">Listening.</td><td data-label="Meaning">The only state with an open mic.</td></tr>
+    <tr><td class="lead-cell">Speaking. The mic is closed.</td><td data-label="Meaning">A read-back or a cue.</td></tr>
+    <tr><td class="lead-cell">Sending. The mic is closed.</td><td data-label="Meaning">The draft is going to the hub. It is never retried.</td></tr>
+    <tr><td class="lead-cell">Sent. Waiting for the reply. The mic is closed.</td><td data-label="Meaning">After “Sent.”; the silence while the session works.</td></tr>
+    <tr><td class="lead-cell">Reading the reply. The mic is closed.</td><td data-label="Meaning">The reply's spoken text is playing; “No spoken summary.” when it has none. Then a new turn starts with an empty draft.</td></tr>
+    <tr><td class="lead-cell">Conversation ended: <em>reason</em>.</td><td data-label="Meaning">The mic is closed and the draft is gone. The overlay stays until you tap <strong>Close</strong>. Only a new tap on Start begins another conversation.</td></tr>
+  </tbody></table></div>
+  <p>While a conversation runs, Dictate, Review, Send, Test and Play are disabled and the page does not speak new replies itself. A reply is spoken once, by the conversation. Nothing in a conversation clears a lock, retries a request, acknowledges a startup warning, changes the target or enrolls anything.</p>
+
+  <h3>The four commands</h3>
+  <p>Say a command alone, after a pause. A command counts only when it is the whole recognized utterance, ignoring case and punctuation.</p>
+  <div class="table-wrap"><table class="stack"><thead><tr><th>Say</th><th>What happens</th></tr></thead><tbody>
+    <tr><td class="lead-cell">“send it”</td><td data-label="What happens">The draft is sent as it stands. An empty draft gets “Nothing to send.”. A draft the text rule refuses gets “Can't send that: <em>reason</em>.” and stays.</td></tr>
+    <tr><td class="lead-cell">“scratch that”</td><td data-label="What happens">The draft is cleared; “Cleared.”</td></tr>
+    <tr><td class="lead-cell">“read it back”</td><td data-label="What happens">The whole draft is spoken, unaltered, with the mic closed (“The draft is empty.” when it is), then the mic reopens with the draft intact.</td></tr>
+    <tr><td class="lead-cell">“stop listening”</td><td data-label="What happens">The conversation ends.</td></tr>
+  </tbody></table></div>
+  <p>A misheard command is draft text. “sent it” or “scratch dat” lands in the draft as words, and “…and summarize them send it” said in one breath stays in the draft and sends nothing. A repeated “send it” then sends the draft with those stray words in it. “Read it back” before “send it” is the check: it speaks exactly what would be sent. Commands are heard only while the mic is open; at any other time use <strong>End conversation</strong>.</p>
+  <p>A voice draft is at most 1,024 bytes (the tap flow's limit is 4,096). A result that would take it past that clears the whole draft and says “Too long. The draft was cleared.”, so no shorter prefix can be sent unnoticed.</p>
+
+  <h3>What you hear and what you only see</h3>
+  <p>The page speaks “Sent.” after a send, then the reply. After “send it” on a sendable draft you hear “Sent.” or nothing, unless you tap End. Nothing means the send was refused, its answer was unusable, or delivery is unknown. Look at the screen once parked.</p>
+  <p>The page speaks “Conversation ended: <em>reason</em>.” only for an end it decides itself, and only while it is visible, has a voice, still holds a fresh permission from the hub and cut no speech off on the way. These eight:</p>
+  <ul class="plain-list">
+    <li>you said stop listening</li>
+    <li>End was tapped</li>
+    <li>nothing was heard for three minutes</li>
+    <li>the turn took over five minutes</li>
+    <li>no reply came in ten minutes</li>
+    <li>speech recognition failed (followed by the recognizer's error, when there is one; a start that throws gives no detail)</li>
+    <li>speech recognition did not start</li>
+    <li>speech recognition keeps stopping</li>
+  </ul>
+  <p>Every other end is silent. The overlay shows the reason and nothing is spoken. That includes every end the hub brings, because the page cannot tell whether another page now owns the speaker.</p>
+  <div class="table-wrap"><table class="stack"><thead><tr><th>Silent end shown</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td class="lead-cell" colspan="2"><strong>The hub said no, or hiccuped</strong></td></tr>
+    <tr><td class="lead-cell">a hub call failed: HTTP <em>status</em></td><td data-label="Meaning">A status other than 200 (a 401 has its own reason, below) to any call the page makes, including its own background calls. The HTTP text is provisional: when that call's own response body arrives, its reason can replace it.</td></tr>
+    <tr><td class="lead-cell">a hub answer could not be used</td><td data-label="Meaning">A 200 that is not the success its call needed, or whose body never arrived.</td></tr>
+    <tr><td class="lead-cell">the hub refused the conversation: <em>reason</em></td><td data-label="Meaning">The hub refused Start's permission request, for example because another page is paired.</td></tr>
+    <tr><td class="lead-cell">the hub ended the conversation</td><td data-label="Meaning">The permission the page was renewing is gone, or the tablet could not confirm it was renewed.</td></tr>
+    <tr><td class="lead-cell">the hub stopped answering</td><td data-label="Meaning">Nothing came back for 10 seconds; a pulled USB cable or a dead hub looks like this.</td></tr>
+    <tr><td class="lead-cell">the hub could not be reached</td><td data-label="Meaning">Start's first check, or its permission request, got no answer.</td></tr>
+    <tr><td class="lead-cell">the hub restarted</td><td data-label="Meaning">The hub came back as a new run.</td></tr>
+    <tr><td class="lead-cell">not sent: <em>reason</em></td><td data-label="Meaning">The hub refused the ticket or the send, or a ticket request never answered (“not sent: the hub could not be reached”), and nothing was handed to the session.</td></tr>
+    <tr><td class="lead-cell">delivery is unknown; check the session</td><td data-label="Meaning">The send got no usable answer, so the prompt may have been delivered. It is never retried. Look at the session before sending again.</td></tr>
+    <tr><td class="lead-cell" colspan="2"><strong>The session changed</strong></td></tr>
+    <tr><td class="lead-cell">another session was selected</td><td data-label="Meaning">The target is frozen at the tap; selecting another session ends the conversation.</td></tr>
+    <tr><td class="lead-cell">the session changed or went away</td><td data-label="Meaning">The session was unenrolled, disconnected or reconnected as another generation.</td></tr>
+    <tr><td class="lead-cell">sends are off<br>voice confirm is off</td><td data-label="Meaning">A gate was switched off during the conversation.</td></tr>
+    <tr><td class="lead-cell">the hub's lock store failed<br>the session is busy</td><td data-label="Meaning">The target stopped being usable.</td></tr>
+    <tr><td class="lead-cell">another request reached the session</td><td data-label="Meaning">Something else sent to it (for example from a second tab).</td></tr>
+    <tr><td class="lead-cell">the request ended without a reply</td><td data-label="Meaning">The session's request finished with no reply.</td></tr>
+    <tr><td class="lead-cell" colspan="2"><strong>The page or the pairing changed</strong></td></tr>
+    <tr><td class="lead-cell">this tablet is no longer paired</td><td data-label="Meaning">The hub answered 401 (revoked or expired token). The page returns to pairing at once.</td></tr>
+    <tr><td class="lead-cell">the page was hidden<br>the page was closed or frozen</td><td data-label="Meaning">The tablet left the page or put it to sleep.</td></tr>
+    <tr><td class="lead-cell">the screen wake lock was released<br>the screen can't be kept awake</td><td data-label="Meaning">The page keeps the screen awake for the whole conversation; it could not.</td></tr>
+    <tr><td class="lead-cell" colspan="2"><strong>Sound problems</strong></td></tr>
+    <tr><td class="lead-cell">this tablet has no voice</td><td data-label="Meaning">Speech synthesis is gone.</td></tr>
+    <tr><td class="lead-cell">the voice failed</td><td data-label="Meaning">A spoken text did not report its end in time (twice its estimated length) or reported an error. The mic is closed and nothing is said.</td></tr>
+    <tr><td class="lead-cell">the desk may have heard its own speech</td><td data-label="Meaning">Speech the page had written off reported late, so what the mic heard since is suspect. If it is detected before the send leaves the tablet, the draft is discarded and not sent. If it is detected after, the prompt may already have reached the session and the end reads “; delivery is unknown; check the session”: check the session before repeating it.</td></tr>
+  </tbody></table></div>
+  <p>When an end happens while a send is out with no answer, its reason is followed by “; delivery is unknown; check the session”. A later answer to that send settles it only when it is a hand-off (“; the prompt was handed off; check the session for its reply”) or a refusal that proves nothing was sent (“; not sent: <em>reason</em>”). A 5xx or an unrecognized answer leaves it at “delivery is unknown; check the session”. Only a 401 on the send itself proves it was not sent; a 401 on a background poll can end the conversation with the send unresolved. In every unresolved case, check the session before repeating the prompt. The conversation stays ended and nothing is spoken.</p>
+  <p>Any hub hiccup ends the conversation. Tap <strong>Start conversation</strong> again; a conversation never resumes by itself, not when the link returns.</p>
+
+  <h3>Limits</h3>
+  <ul class="plain-list">
+    <li><strong>Idle:</strong> three minutes without a final recognition result ends it.</li>
+    <li><strong>Turn:</strong> five minutes from the turn's first mic opening, counting read-backs and cues. It is paused for the send and the wait and starts again at the next turn.</li>
+    <li><strong>Reply:</strong> ten minutes waiting for the reply. After the send is acknowledged the request must also show up in the hub's list within 30 seconds, or the end reads “delivery is unknown; check the session”.</li>
+    <li><strong>Recognizer:</strong> no audio 5 seconds after it starts, any recognition error other than silence, a failed start, or three restarts in a row that each end within a second, ends it.</li>
+    <li><strong>Speech:</strong> a text gets twice its estimated duration (1 second plus 0.4 second a word) to finish. The mic opens only after a text's own end plus 500 ms; no timer opens it.</li>
+    <li><strong>Hub link:</strong> the page renews its permission every 5 seconds and gives up after 10 seconds without a good renewal. Start's checks and the ticket get 10 seconds each, the send 20.</li>
+    <li><strong>Draft:</strong> 1,024 bytes.</li>
+  </ul>
+
+  <h3>Operating rules</h3>
+  <ul class="plain-list">
+    <li><strong>Tablet speaker only, Bluetooth off,</strong> for the whole conversation. A paired headset that is merely disconnected can reconnect and take the sound. Nothing in the headphone jack or a USB audio adapter, no cast or mirroring. The page cannot check the route. Loudness is the tablet's volume.</li>
+    <li><strong>One page.</strong> When moving to a new page (after an install, a reload or a second tab), close the previous desk page, listen that it is quiet, and revoke its token if <code>llm-switchboard desk status</code> still lists it, then start. A closed tab's token stays valid for seven days, and a page that lost its token can still play a reply it already holds.</li>
+    <li><strong>Quiet period.</strong> After speech was cut off, Start and Dictate stay unavailable (“the desk may still be speaking; wait until it is quiet”) and return by themselves.</li>
+  </ul>
+
+  <h3>The risk</h3>
+  <p>A conversation has no reader. The recognizer cannot tell voices apart: a passenger, the radio or a video can add to a draft or say the confirm. Misheard words change a prompt's meaning. Every voice send carries a notice asking the session to check before anything destructive, irreversible or outward-facing; that is advice to a model, not a block, and a question followed by a misheard “yes” is the same risk one turn later. Read-back is on request only.</p>
+
+  <h3>From a shell</h3>
+  <div class="code"><pre><code>llm-switchboard desk voice on
+llm-switchboard desk voice off</code></pre></div>
+  <p>The setting persists. The hub reads it on every refresh and just before each handoff, so an unreadable file means off. A conversation already running can survive an off-then-on switch, but no voice send is handed off while it is off.</p>
+  <p><strong>Voice readiness check.</strong> Run it before first use, and again before using a session on a model not yet tried in a conversation. A voice round trip needs both gates on, so the check turns them on for the test only.</p>
+  <ol class="plain-list">
+    <li>Park the van.</li>
+    <li>Enroll only a disposable test session: <code>llm-switchboard desk unenroll &lt;session id&gt;</code> for every other target, and confirm with <code>llm-switchboard desk status</code> that the test session is the only one.</li>
+    <li>Run <code>llm-switchboard desk sends on</code> and <code>llm-switchboard desk voice on</code>.</li>
+    <li>Run one full round trip: Start, a short prompt, “read it back”, “send it”, the reply spoken, then “stop listening”. Tap Start again and send one prompt that should draw a confirming question (a request to delete something, say); the reply must ask you to confirm instead of acting.</li>
+    <li>Run <code>llm-switchboard desk voice off</code>, pass or fail, and <code>llm-switchboard desk sends off</code> too unless the tap flow's own tablet checks already authorized sends. Only then re-enroll other sessions.</li>
+  </ol>
+  <p>Normal use is authorized separately, after a passing check, never by leaving the test's switches on. A passing check covers parked use only.</p>
+
+  <h3>Known limits</h3>
+  <ul class="plain-list">
+    <li>The page trusts the contents of a successful (200) answer from its own hub. A body shape the hub cannot produce would be a hub bug or a hostile hub.</li>
+    <li>If another request reaches the session in the instant the idle limit comes due, the tablet may say “nothing was heard for three minutes” instead of ending for the other request.</li>
+  </ul>
+
+  <h3 id="tap-messages">Tap-flow messages and controls</h3>
+  <ul class="plain-list">
+    <li>When the hub answers with a status but no usable error text (for example the connection dropped mid-answer), the page shows the HTTP status, not “could not be reached”: “No ticket: HTTP <em>status</em>”, “Not cleared: HTTP <em>status</em>.” and, for Enroll and Unenroll in Settings, “Failed: HTTP <em>status</em>.”. These are the non-200 messages; if the hub already answered 200, Clear hides its result and Enroll and Unenroll show success even when the body was lost. A pairing problem reads “The code expired or was refused (HTTP <em>status</em>).”, and a send whose answer cannot be used reads “Delivery unknown: the hub did not confirm the hand-off. Check the target and its replies. It is not retried.”. Check the target before sending again.</li>
+    <li>A 401 on a protected call from the current pairing returns the page to pairing at once, with “The hub no longer accepts this tablet.”</li>
+    <li>The startup acknowledgement can end as “Result unknown for <em>label</em>: <em>reason</em> The Enter may have been delivered; check the session before acknowledging again.” The reason is “tmux did not confirm the Enter.”, “the hub's answer (HTTP <em>status</em>) could not be read.”, or “the hub could not be reached or did not answer.” Do not retry; look at the session.</li>
+    <li>While Dictate listens, the draft box and Test are greyed out, and they return when it ends however it ends. A recognition error ends the dictation with “Dictation stopped (<em>error</em>). You can type instead.”</li>
+    <li>A Play error stops the speech. Play is disabled while a conversation runs.</li>
   </ul>
 </section>
 
