@@ -34,7 +34,7 @@
   <dt>Kind</dt><dd>A Node service on the Pi (<code>youtube-cast.service</code>) that pairs with YouTube like a TV (DIAL/Lounge) and plays with yt-dlp + mpv; two iPhone Shortcuts; a Brave and Firefox extension; a zsh CLI.</dd>
   <dt>Source</dt><dd><code>~/dev/castit/youtube</code> · <a href="https://github.com/JakeIwen/castit/tree/main/youtube">JakeIwen/castit</a> (public). Install-specific addresses live in the ignored <code>youtube/local.json</code>.</dd>
   <dt>Status</dt><dd><span class="tag ok">In daily use</span> OpenGL output (fixes A/V drift) and the post-play Sonos check landed 2026-10-22; saved video storage landed 2026-10-30.</dd>
-  <dt>Updated</dt><dd>2026-12-05</dd>
+  <dt>Updated</dt><dd>2026-12-06</dd>
 </dl>
 
 <section id="flow">
@@ -186,7 +186,7 @@
       <tr><td>/</td><td>Show or hide the shortcut list</td></tr>
     </tbody>
   </table></div>
-  <p class="small">Firefox install or update: <code>npm run depf</code> from <code>~/dev/castit/youtube</code>, click <b>Add</b> in Firefox Developer Edition, reload YouTube tabs.</p>
+  <p class="small">Brave update: run <code>npm run depb</code> from <code>~/dev/castit/youtube</code>, then click <b>Reload</b> for Van TV at <code>brave://extensions</code>. Firefox alternative: run <code>npm run depf</code>, click <b>Add</b> in Firefox Developer Edition, and reload YouTube tabs.</p>
 </section>
 
 <section id="saved">
@@ -250,7 +250,7 @@
 
 <section id="cli">
   <h2>vantv CLI</h2>
-  <div class="code"><pre><code>vantv [youtube-url]                      # cast; default: front Chrome/Safari tab, then clipboard
+  <div class="code"><pre><code>vantv [youtube-url]                      # cast; default: front Brave, Chrome, then Safari tab, then clipboard
 vantv pause|resume|stop|status
 vantv queue [youtube-url|list|clear]
 vantv download [youtube-url|id]              # keep video; default: currently loaded video
@@ -284,8 +284,8 @@ vantv subs [on|off|&lt;lang&gt;]</code></pre></div>
   <div class="code"><pre><code>cd ~/dev/castit/youtube
 npm test                                  # whole castit suite
 npm run depr                              # receiver → Pi (restarts it; ends a playing cast)
-npm run depf                              # Firefox extension → install prompt
-zsh firefox/build.zsh --chromium          # Brave extension → unpacked folder
+npm run depb                              # Brave extension → unpacked folder; click Reload
+npm run depf                              # Firefox alternative → install prompt
 bash receiver/deploy.sh status            # health, unit, PID
 bash receiver/deploy.sh update-ytdlp      # when YouTube breaks extraction</code></pre></div>
   <p>In Brave, open <code>brave://extensions</code>, turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select the folder printed by the build. Keep that folder in place; on updates, build again and click <b>Reload</b> on the extension card. Reload open YouTube tabs after installing or updating.</p>
@@ -295,7 +295,7 @@ bash receiver/deploy.sh update-ytdlp      # when YouTube breaks extraction</code
     <li>The daily exFAT snapshot excludes <code>van-tv/</code>; Borg already skips the removable drive, so saved videos are not in those backups.</li>
     <li>Releases live in <code>/home/pi/youtube-cast/releases/</code>; the deploy prints the retained previous release for rollback.</li>
     <li>Pairing identity, settings, queue and history live in <code>~/.local/state/youtube-cast/</code> on the Pi. Never delete it to update.</li>
-    <li>Optional YouTube watch history: <code>zsh firefox/push-youtube-cookies.zsh</code> for Firefox, or add <code>--browser brave</code> for Brave. Sign in to YouTube in the chosen profile first; macOS may ask for Keychain access for the Brave export. <code>--remove</code> turns it off.</li>
+    <li>Optional YouTube watch history: <code>zsh firefox/push-youtube-cookies.zsh</code> uses Brave by default; add <code>--browser firefox</code> for Firefox. Sign in to YouTube in the chosen profile first; macOS may ask for Keychain access for the Brave export. <code>--remove</code> turns it off.</li>
   </ul>
   <h3>iPhone Shortcuts</h3>
   <div class="code"><pre><code>cd ~/dev/castit
