@@ -17,6 +17,7 @@
   <a href="#voice-desk">Voice desk</a>
   <a href="#desk-mac">Voice desk: Mac link</a>
   <a href="#conversation">Conversation mode</a>
+  <a href="#drive-view">Drive view</a>
   <a href="#find">Find sessions</a>
   <a href="#folders">Places and sort</a>
   <a href="#transcripts">Search transcripts</a>
@@ -40,7 +41,7 @@
   <dt>Open</dt><dd>Use the picker's address over Tailscale. The page is at <code>/</code>; old <code>/next/</code> links redirect there. There is no login: anyone on the tailnet who can reach the service can use it.</dd>
   <dt>Kind</dt><dd>A Pi user service with a tmux supervisor, a FastAPI backend, a React + Mantine page and a CLI. The Mac pushes its own session list while awake.</dd>
   <dt>Source</dt><dd><a href="https://github.com/JakeIwen/llm-switchboard">JakeIwen/llm-switchboard</a> · checkout <code>~/dev/llm-switchboard</code>.</dd>
-  <dt>Updated</dt><dd>2026-12-04</dd>
+  <dt>Updated</dt><dd>2026-12-06</dd>
 </dl>
 
 <section id="page">
@@ -131,11 +132,11 @@
     <li><strong>Enrollment cleanup:</strong> Settings lists disconnected Pi enrollments and the count against the 64-place cap. They remain enrolled across hub restarts until individually removed; offline does not necessarily mean a successor. The original is required while its temporary conversation is registered. Removing that root stops the temporary target routing, and the original's next launch omits desk flags. The tablet asks for separate confirmation naming both; cancel changes nothing and a stale confirmation must be reopened. The deliberate operator CLI unenroll has no additional dependency warning, so check before using it.</li>
     <li><strong>Locks after a clear:</strong> A lock on the original can block the temporary conversation and vice versa; it stays on its actual destination and cannot be cleared through the other id. Check the destination and its session before clearing. If the writer has not been proven finished, the lock may not be clearable while its process lives; stop the session normally first. Do not bypass the fence or assume an interrupted request was not delivered.</li>
     <li><strong>First send:</strong> for a controlled test, run <code>llm-switchboard desk sends on</code> on the Pi. Select the intended registered target and tap <strong>Test</strong>, or type or dictate a message and tap <strong>Review</strong>. Check the displayed session and exact text, tap <strong>Send</strong>, then check <strong>Replies</strong>. If anything looks wrong, run <code>llm-switchboard desk sends off</code>; the sends setting persists.</li>
-    <li><strong>Replies:</strong> a new reply is spoken automatically only when it arrives for the selected target while the page is visible and the device has a voice. Tap <strong>Play</strong> to replay it.</li>
+    <li><strong>Replies:</strong> in Desk, a new reply is spoken automatically only when it arrives for the selected target while the page is visible and the device has a voice. Tap <strong>Play</strong> to replay it.</li>
     <li><strong>Target states:</strong> <strong>Replied before</strong> means this connection has answered a desk request, not that it is necessarily ready now. <strong>Registered, no desk reply yet</strong> is connected without a desk reply; <strong>Unavailable</strong> has no usable connection; <strong>Ambiguous</strong> has multiple connections claiming the session. <strong>Busy</strong> means this target has a lock. <strong>Busy on &lt;id prefix&gt;</strong> means a related destination's pending request or lock blocks it, not that the displayed target owns that lock. <strong>Temporary conversation</strong> marks a managed successor; <strong>Kept session</strong> marks its original while a dependent has a registration, even an ambiguous one. <strong>Unknown (earlier hub run)</strong> means a lock survived a hub restart and its outcome is unknown.</li>
     <li><strong>Session activity:</strong> the Targets list, the selected target’s header and the active conversation show <strong>Working</strong>, <strong>Idle</strong>, <strong>Not running</strong> or <strong>Activity unknown</strong>. This display includes work outside the desk and does not control sends or locks. Working does not prove a desk prompt is being handled; Idle is not permission to clear a lock. The separate <strong>Busy</strong> badge means a request holds the target lock.</li>
     <li><strong>Activity limits:</strong> short spells of work can fall between samples; when Claude Code reports <code>waiting</code>, the desk shows Idle even if the session still needs your answer. Activity can become unknown on disconnect or wake until fresh evidence arrives. A Mac session must be indexed and freshly pushed before its activity is known; updates can lag, and a stuck process may still show Working.</li>
-    <li><strong>Clear a lock:</strong> check the session first and clear only when the earlier request is finished or lost. Use <strong>Clear after checking the session</strong> on the tablet, then confirm with <strong>Clear this lock</strong>, or inspect <code>llm-switchboard desk status</code> and run <code>llm-switchboard desk clear &lt;session&gt; &lt;lock id&gt;</code>. A clear can be refused while delivery is in progress or, when delivery cannot be verified, while the session's channel process is still running; stop the session first in that case. Do not blindly retry an unknown request.</li>
+    <li><strong>Clear a lock:</strong> check the session first and clear only when the earlier request is finished or lost. Use <strong>Clear after checking the session</strong> on the tablet, then confirm with <strong>Clear this lock</strong>, or inspect <code>llm-switchboard desk status</code> and run <code>llm-switchboard desk clear &lt;session&gt; &lt;lock id&gt;</code>. A clear can be refused while delivery is in progress or, when delivery cannot be verified, while the session's channel process is still running; stop the session first in that case. Do not blindly retry an unknown request. If Clear is not confirmed within 20 seconds, the page shows “Clear result unknown: the hub could not be reached.” and does not retry it; check the session and lock before acting.</li>
     <li><strong>Text:</strong> after trimming, prompts must be nonempty, at most 4,096 UTF-8 bytes, and cannot start with <code>/</code>, <code>+</code> or <code>!</code>. Control characters are refused except newline and tab; bidirectional controls and Unicode line/paragraph separators are also refused.</li>
     <li><strong>Troubleshooting:</strong> if the hub is not running, check <code>systemctl --user status llm-switchboard-desk</code>. For the tablet link, check <code>systemctl --user status llm-switchboard-desk-adb</code> and accept the tablet's USB debugging prompt. For an acknowledgement with an unknown result, do not retry; look at the session's pane.</li>
   </ul>
@@ -149,7 +150,7 @@
   <ol class="plain-list">
     <li>On the Mac run <code>claudep --desk</code>, or <code>claudep --desk --resume &lt;session id&gt;</code>. <code>--desk</code> must be the first argument. In the Mac terminal, press Enter at the development-channel warning; the tablet's acknowledgement only handles Pi supervisor panes.</li>
     <li>On the paired desk page choose the session under <strong>Mac sessions asking to join</strong>, tap <strong>Enroll now</strong> and confirm. Alternatively, in Settings choose the Mac in the host selector, enter the session id, tap <strong>Enroll</strong>, and confirm with <strong>Enroll now</strong>. Only Macs listed in the link status are offered. Unlike a Pi session, a running Mac session becomes reachable without a restart, normally within about a minute. A recently unenrolled session may not appear in the asking-to-join list for ten minutes.</li>
-    <li>For each model and Mac setup not yet tried, use a disposable session. Turn sends on with <code>llm-switchboard desk sends on</code> on the Pi and select the registered disposable target. Tap <strong>Test</strong> to open Review without sending; verify the target and text, then tap <strong>Send</strong> and check <strong>Replies</strong>. Follow the separate readiness check before conversation mode.</li>
+    <li>For each model and Mac setup not yet tried, use a disposable session. Turn sends on with <code>llm-switchboard desk sends on</code> on the Pi and select the registered disposable target. Tap <strong>Test</strong> to open Review without sending; verify the target and text, then tap <strong>Send</strong> and check <strong>Replies</strong>. Follow the separate recommended readiness check for conversation mode.</li>
   </ol>
   <p>Each target has a <strong>Pi</strong> or Mac-name badge. A Mac target may say <strong>Not connected</strong>, with a hint to launch with <code>claudep --desk</code> and press Enter on the Mac. If the desk has a link status for that Mac, it appends that line and a period to the hint. Enrolling does not itself start a session.</p>
   <h3>Link and enrollment messages</h3>
@@ -343,15 +344,33 @@ llm-switchboard desk relay-install --unload</code></pre></div>
 
 <section id="conversation">
   <h2>Voice desk: conversation mode</h2>
-  <p>Conversation mode is installed but off: <code>llm-switchboard desk voice off</code> is the default. Turn it on only after the tablet checks and the voice readiness check below pass. Use it parked, on the tablet's own speaker with Bluetooth off. It has not been qualified for driving. The tap flow (<strong>Review</strong>, then <strong>Send</strong>) is unchanged and stays the default.</p>
+  <p>Conversation mode is off by default: turn it on with <code>llm-switchboard desk voice on</code>. The voice readiness check below is recommended. You decide when and how to interact while driving. Desk offers the reviewed tap flow (<strong>Review</strong>, then <strong>Send</strong>); Drive also offers a Send tap in conversation.</p>
+
+  <h3 id="drive-view">Drive view</h3>
+  <p>On the paired and activated page, tap <strong>Drive</strong> in the header for the target grid; <strong>Desk</strong> returns to the reviewed tap flow. The choice is remembered in browser storage when available, otherwise for the page's lifetime; <code>#drive</code> requests Drive. A conversation overlay prevents switching views. A remembered choice waits until switching is safe.</p>
+  <p>When switching would hide work or carry sound into Drive, the disabled button explains “Drive is unavailable: <em>reason</em>.” The reasons, in order, are: “empty the draft”, “finish or discard the review”, “stop dictation”, “close Settings”, “finish or cancel the confirmation”, “a tapped send is still in progress”, “a Clear is in progress”, “a startup acknowledgement is in progress”, “the Clear result is unknown”, “the startup acknowledgement result is unknown”, and “the desk may still be speaking; wait until it is quiet”. Finish or check the work, or wait for sound to clear; switching does not discard it.</p>
+  <p>Each tile shows a label, host, activity and status. Matching labels also show folder, short id and kept/temporary distinction when available. Activity is display-only. Lock or blocking-session evidence always appears, even beside a playable reply, with “Open Desk to check or clear”; Drive cannot clear locks.</p>
+  <div class="table-wrap"><table class="stack"><thead><tr><th>Status</th><th>Tap</th></tr></thead><tbody>
+    <tr><td class="lead-cell">Tap to talk</td><td data-label="Tap">Select the target and start a conversation.</td></tr>
+    <tr><td class="lead-cell">Reply waiting</td><td data-label="Tap">Play the oldest unheard reply, prefixed by its label.</td></tr>
+    <tr><td class="lead-cell">Playing. Tap to stop</td><td data-label="Tap">Stop page speech.</td></tr>
+    <tr><td class="lead-cell">Locked</td><td data-label="Tap">No action; check or clear the lock in Desk.</td></tr>
+    <tr><td class="lead-cell">Request outstanding</td><td data-label="Tap">No action; wait and check the session.</td></tr>
+    <tr><td class="lead-cell">Unavailable or Unavailable: <em>blocker</em></td><td data-label="Tap">No action; resolve the page-wide or target blocker.</td></tr>
+  </tbody></table></div>
+  <p>A tap whose tile changes under your finger does nothing; it cannot turn a Play into a Start. In Drive, replies arriving outside a conversation are not spoken automatically: the tile says “Reply waiting”, and a tap plays it. The first snapshot after pairing or activation is history, not unheard replies.</p>
+  <p>Above the grid, notices identify a tapped send whose delivery is unknown or was handed off without a seen reply. Check the named session; <strong>Dismiss</strong> hides the notice, not the delivery evidence. A reply removes its notice. A startup-warning notice asks you to open Desk. Page-wide Start blockers also appear above the grid.</p>
+  <p>Drive tries to keep the screen awake while visible. If the screen wake lock is refused or lost, “Screen wake lock unavailable.” appears; Drive remains usable. A conversation uses its own wake lock and ends if that lock is lost.</p>
+  <p>In a Drive conversation, the overlay shows a phase word (STARTING, LISTENING, SPEAKING, SENDING, WAITING or ENDED), draft, words being heard, reply and end reason. <strong>Send</strong>, <strong>Read back</strong> and <strong>Scratch</strong> work while listening; <strong>End</strong> ends it. Send confirms exactly the draft shown without review; it is unavailable when the draft is empty or words are still being heard, and a changed draft cancels the tap. The spoken commands below still work.</p>
+  <p>In Drive, an end because you said stop listening, tapped End, or nothing was heard for three minutes closes four seconds after the closing cue finishes or is cut, provided no send is unresolved or handed-off request awaits its reply. Every other end stays until <strong>Close</strong>. The ordinary end remains above the grid until another conversation starts.</p>
 
   <h3>Start</h3>
   <p>One tap on <strong>Start conversation</strong>, shown under the selected session, starts a conversation with that session. It runs hands-free until it ends. Nothing listens before the tap. Start needs all of these: exactly one stored pairing (with two, Start is refused even when one of those browsers is closed), sends on, voice on, and a selected enrolled session that is free (no lock, no outstanding request). The tablet needs speech recognition and a voice. Start also stays unavailable while a tapped send is in progress, while another conversation runs, and for a while after any speech was cut off.</p>
   <p>When Start is unavailable, the page writes “Start conversation is unavailable: <em>reason</em>.” under it. The reasons:</p>
   <div class="table-wrap"><table class="stack"><thead><tr><th>Reason shown</th><th>What to do</th></tr></thead><tbody>
     <tr><td class="lead-cell">the hub has not answered yet</td><td data-label="What to do">Wait for the connection to the hub.</td></tr>
-    <tr><td class="lead-cell">sends are off</td><td data-label="What to do">See <a href="#conversation">Voice readiness check</a>. Sends are switched on temporarily for that check and off again after it, pass or fail; for normal use they are switched on only after the tablet checks and the readiness check have passed.</td></tr>
-    <tr><td class="lead-cell">voice confirm is off</td><td data-label="What to do">See <a href="#conversation">Voice readiness check</a>. Voice is switched on temporarily for that check and off again after it, pass or fail; for normal use it is switched on only after the readiness check has passed.</td></tr>
+    <tr><td class="lead-cell">sends are off</td><td data-label="What to do">See <a href="#conversation">Voice readiness check</a>. The check temporarily turns sends on and off again, pass or fail; turn sends on separately for normal use.</td></tr>
+    <tr><td class="lead-cell">voice confirm is off</td><td data-label="What to do">See <a href="#conversation">Voice readiness check</a>. The check temporarily turns voice on and off again, pass or fail; turn voice on separately for normal use.</td></tr>
     <tr><td class="lead-cell">the hub's lock store failed</td><td data-label="What to do">The hub could not read or write its lock records. Check the hub on the Pi.</td></tr>
     <tr><td class="lead-cell">the session is not available for sends</td><td data-label="What to do">The session is not enrolled, not connected, or ambiguous. See Target states above.</td></tr>
     <tr><td class="lead-cell">the session is busy</td><td data-label="What to do">A request or lock holds it. Check the session before clearing a lock.</td></tr>
@@ -374,9 +393,9 @@ llm-switchboard desk relay-install --unload</code></pre></div>
     <tr><td class="lead-cell">Sending. The mic is closed.</td><td data-label="Meaning">The draft is going to the hub. It is never retried.</td></tr>
     <tr><td class="lead-cell">Sent. Waiting for the reply. The mic is closed.</td><td data-label="Meaning">After “Sent.”; the silence while the session works.</td></tr>
     <tr><td class="lead-cell">Reading the reply. The mic is closed.</td><td data-label="Meaning">The reply's spoken text is playing; “No spoken summary.” when it has none. Then a new turn starts with an empty draft.</td></tr>
-    <tr><td class="lead-cell">Conversation ended: <em>reason</em>.</td><td data-label="Meaning">The mic is closed and the draft is gone. The overlay stays until you tap <strong>Close</strong>. Only a new tap on Start begins another conversation.</td></tr>
+    <tr><td class="lead-cell">Conversation ended: <em>reason</em>.</td><td data-label="Meaning">The mic is closed and the draft is gone. The overlay stays until you tap <strong>Close</strong>, except for ordinary Drive ends described above. Only a new tap starts another conversation.</td></tr>
   </tbody></table></div>
-  <p>While a conversation runs, Dictate, Review, Send, Test and Play are disabled and the page does not speak new replies itself. A reply is spoken once, by the conversation. Nothing in a conversation clears a lock, retries a request, acknowledges a startup warning, changes the target or enrolls anything.</p>
+  <p>While a conversation runs, Desk's Dictate, Review, Send, Test and Play are disabled and the page does not speak new replies itself. A reply is spoken once, by the conversation. Nothing in a conversation clears a lock, retries a request, acknowledges a startup warning, changes the target or enrolls anything.</p>
 
   <h3>The four commands</h3>
   <p>Say a command alone, after a pause. A command counts only when it is the whole recognized utterance, ignoring case and punctuation.</p>
@@ -446,7 +465,7 @@ llm-switchboard desk relay-install --unload</code></pre></div>
 
   <h3>Operating rules</h3>
   <ul class="plain-list">
-    <li><strong>Tablet speaker only, Bluetooth off,</strong> for the whole conversation. A paired headset that is merely disconnected can reconnect and take the sound. Nothing in the headphone jack or a USB audio adapter, no cast or mirroring. The page cannot check the route. Loudness is the tablet's volume.</li>
+    <li><strong>Sound output:</strong> choose the tablet speaker, Bluetooth or a cable. The page cannot check the route. Output that continues playing after the tablet reports speech ended can put reply audio into the open mic.</li>
     <li><strong>One page.</strong> When moving to a new page (after an install or a reload), close the previous desk page and listen that it is quiet; a second tab in the same browser waits until the first closes. Revoke a pairing you no longer want if <code>llm-switchboard desk status</code> still lists it, then start. A pairing stays valid until revoked, and a page that lost its pairing can still play a reply it already holds.</li>
     <li><strong>Quiet period.</strong> After speech was cut off, Start and Dictate stay unavailable (“the desk may still be speaking; wait until it is quiet”) and return by themselves.</li>
   </ul>
@@ -458,7 +477,7 @@ llm-switchboard desk relay-install --unload</code></pre></div>
   <div class="code"><pre><code>llm-switchboard desk voice on
 llm-switchboard desk voice off</code></pre></div>
   <p>The setting persists. The hub reads it on every refresh and just before each handoff, so an unreadable file means off. A conversation already running can survive an off-then-on switch, but no voice send is handed off while it is off.</p>
-  <p><strong>Voice readiness check.</strong> Run it before first use, and again before using a session on a model not yet tried in a conversation. A voice round trip needs both gates on, so the check turns them on for the test only.</p>
+  <p><strong>Voice readiness check.</strong> This check is recommended before first use and before using a model not yet tried in a conversation. A voice round trip needs both gates on, so the check turns them on for the test only.</p>
   <ol class="plain-list">
     <li>Park the van.</li>
     <li>Enroll only a disposable test session: <code>llm-switchboard desk unenroll &lt;session id&gt;</code> for every other target, and confirm with <code>llm-switchboard desk status</code> that the test session is the only one.</li>
@@ -466,7 +485,7 @@ llm-switchboard desk voice off</code></pre></div>
     <li>Run one full round trip: Start, a short prompt, “read it back”, “send it”, the reply spoken, then “stop listening”. Tap Start again and send one prompt that should draw a confirming question (a request to delete something, say); the reply must ask you to confirm instead of acting.</li>
     <li>Run <code>llm-switchboard desk voice off</code>, pass or fail, and <code>llm-switchboard desk sends off</code> too unless the tap flow's own tablet checks already authorized sends. Only then re-enroll other sessions.</li>
   </ol>
-  <p>Normal use is authorized separately, after a passing check, never by leaving the test's switches on. A passing check covers parked use only.</p>
+  <p>After the test, turn the gates on separately for normal use; do not leave the test's switches on.</p>
 
   <h3>Known limits</h3>
   <ul class="plain-list">
