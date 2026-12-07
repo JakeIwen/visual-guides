@@ -738,7 +738,7 @@
       "conditions": "",
       "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
       "sources": [
-        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_990_build_2026102901#B88E0F69-F77D-4FE7-B108-7C79706A0D36"
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1169_build_2026112302#B88E0F69-F77D-4FE7-B108-7C79706A0D36"
       ],
       "verified": "2026-12-07"
     },
@@ -754,7 +754,7 @@
       "conditions": "",
       "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
       "sources": [
-        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_990_build_2026102901#75A146E3-2687-457E-AEC0-7314150872D0"
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1169_build_2026112302#75A146E3-2687-457E-AEC0-7314150872D0"
       ],
       "verified": "2026-12-07"
     },
@@ -770,7 +770,7 @@
       "conditions": "",
       "limitations": "Saved keyboard ID 0; its device identity/filtering semantics were not resolved. Falls back to ordinary Cmd+X when selection information is unavailable; line selection uses app keyboard navigation and was not live-tested.",
       "sources": [
-        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_990_build_2026102901#CF4FC31F-188B-44C7-8FF2-438FEC7A72DF",
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1169_build_2026112302#CF4FC31F-188B-44C7-8FF2-438FEC7A72DF",
         "~/dev/scripts/macbook/bettertouchtool/presets/Cut Current Line - Notes Pages Browsers.bttpreset"
       ],
       "verified": "2026-12-07"
