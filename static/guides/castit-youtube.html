@@ -14,7 +14,7 @@
 <nav class="toc" aria-label="Sections">
   <a href="#flow">How it fits</a>
   <a href="#phone">From the phone</a>
-  <a href="#firefox">Browser remote</a>
+  <a href="#browser">Browser remote</a>
   <a href="#saved">Saved videos</a>
   <a href="#queue">Queue and history</a>
   <a href="#settings">Sound and picture</a>
@@ -29,12 +29,12 @@
 <main>
 <h1>Van TV</h1>
 <dl class="facts">
-  <dt>Use</dt><dd>Play YouTube on the van TV without ads: send a link from the iPhone share sheet, cast from the YouTube app like a smart TV, from Brave or Firefox on the Mac, from the <code>vantv</code> CLI, or by pasting a link into the status page. Sound goes HDMI → splitter → optical → Sonos.</dd>
+  <dt>Use</dt><dd>Play YouTube on the van TV without ads: send a link from the iPhone share sheet, cast from the YouTube app like a smart TV, from Brave on the Mac (or the unmaintained Firefox alternative), from the <code>vantv</code> CLI, or by pasting a link into the status page. Sound goes HDMI → splitter → optical → Sonos.</dd>
   <dt>Open</dt><dd>Status page <a href="http://vanpi.lan:8795/">vanpi.lan:8795</a> on the van Wi-Fi, or the Pi's Tailscale address on port 8795 from anywhere on the tailnet (no login; trusted networks only). The Van TV toolbar button opens the browser remote.</dd>
-  <dt>Kind</dt><dd>A Node service on the Pi (<code>youtube-cast.service</code>) that pairs with YouTube like a TV (DIAL/Lounge) and plays with yt-dlp + mpv; two iPhone Shortcuts; a Brave and Firefox extension; a zsh CLI.</dd>
+  <dt>Kind</dt><dd>A Node service on the Pi (<code>youtube-cast.service</code>) that pairs with YouTube like a TV (DIAL/Lounge) and plays with yt-dlp + mpv; two iPhone Shortcuts; a Brave extension (Firefox is an unmaintained alternative); a zsh CLI.</dd>
   <dt>Source</dt><dd><code>~/dev/castit/youtube</code> · <a href="https://github.com/JakeIwen/castit/tree/main/youtube">JakeIwen/castit</a> (public). Install-specific addresses live in the ignored <code>youtube/local.json</code>.</dd>
   <dt>Status</dt><dd><span class="tag ok">In daily use</span> OpenGL output (fixes A/V drift) and the post-play Sonos check landed 2026-10-22; saved video storage landed 2026-10-30.</dd>
-  <dt>Updated</dt><dd>2026-12-06</dd>
+  <dt>Updated</dt><dd>2026-12-07</dd>
 </dl>
 
 <section id="flow">
@@ -128,9 +128,9 @@
   <p class="small">The app has no speed menu or CC control for Van TV; use the sidebar, status page or <code>vantv</code> for those.</p>
 </section>
 
-<section id="firefox">
+<section id="browser">
   <h2>Browser remote</h2>
-  <p>In Firefox, the toolbar button toggles a full-height sidebar, and so does <b>F16</b>: the extension assigns that key once, at install, and Firefox's <b>Manage Extension Shortcuts</b> page can change it. On the MacBook, a <code>hidutil</code> login agent in the scripts repo turns the F5 microphone key into F16 (Firefox on macOS reads F13–F15 as other keys). On YouTube, the player's <b>Van TV</b> button casts the current playhead and pauses the page once accepted; <b>Alt+Shift+V</b> does the same for the active tab. Right-click a video link or a watch page for <b>Van TV: Cast Now (Shift: Add to Queue)</b>: click to replace playback, <b>Shift-click</b> to play it next, from the start. It is the extension's only menu item, so Firefox shows it directly rather than in a submenu. To keep a copy of the open tab's video without interrupting playback, use <b>Save</b> in the sidebar's bottom row. Close the sidebar with the toolbar button or F16; Firefox cannot close it automatically when you switch to a non-YouTube tab.</p>
+  <p>In Brave, pin <b>Van TV</b> and click it to open the side panel; use Brave's panel close button to hide it. At <code>brave://extensions/shortcuts</code>, assign <b>Open the Van TV remote</b> to open the panel in the active window; the shortcut does not toggle it. On YouTube, the player's <b>Van TV</b> button casts the current playhead and pauses the page once accepted; <b>Alt+Shift+V</b> also casts the active tab if the shortcut is available. Right-click a video link or watch page for <b>Van TV: Cast Now</b>. To queue the active tab instead, use <b>Queue</b> in the remote. <b>Save</b> in the bottom row keeps a copy without interrupting playback.</p>
   <div class="mock" aria-label="Mock-up of the Van TV sidebar">
     <div class="m-head"><b>Van TV</b><span class="m-pill">Working…</span><span class="m-btn">ⓘ Info</span><span class="k">1</span></div>
     <div class="m-title">php situation is insane</div>
@@ -167,7 +167,7 @@
     <li>Upcoming: click to play now, drag the grip (or Alt+↑/↓) to reorder, ↗ opens YouTube, × removes. ⌘/Ctrl- or middle-click a title opens YouTube in a background tab.</li>
     <li>Cast, queue or save the active tab's video.</li>
   </ol>
-  <p>In Brave, pin <b>Van TV</b> and click it to open the side panel. Use Brave's panel close button to hide it. Assign <b>Open the Van TV remote</b> at <code>brave://extensions/shortcuts</code> if you want a keyboard opener. The player button and cast shortcut also work there. Brave's context menu offers <b>Van TV: Cast Now</b>; to queue the active tab, use <b>Queue</b> in the remote instead.</p>
+  <p>Firefox is an unmaintained alternative. Its toolbar button and <b>F16</b> toggle the sidebar; change the shortcut in <b>Manage Extension Shortcuts</b>. Its context menu also supports <b>Shift-click</b> to queue a video next from the start.</p>
   <h3>Keyboard shortcuts</h3>
   <p>Click anywhere in the sidebar, then use YouTube's player keys; <b>/</b> shows the same list there. A key acts only when its sidebar control would. Ctrl, ⌘ and Alt combinations, text fields and the Quality menu keep their own keys; while a dialog is open only the key that opened it and Escape act.</p>
   <div class="table-wrap"><table>
@@ -186,7 +186,7 @@
       <tr><td>/</td><td>Show or hide the shortcut list</td></tr>
     </tbody>
   </table></div>
-  <p class="small">Brave update: run <code>npm run depb</code> from <code>~/dev/castit/youtube</code>, then click <b>Reload</b> for Van TV at <code>brave://extensions</code>. Firefox alternative: run <code>npm run depf</code>, click <b>Add</b> in Firefox Developer Edition, and reload YouTube tabs.</p>
+  <p class="small">Brave update: run <code>npm run depb</code> from <code>~/dev/castit/youtube</code>, then click <b>Reload</b> for Van TV at <code>brave://extensions</code>. Firefox (unmaintained): run <code>npm run depf</code>, click <b>Add</b> in Firefox Developer Edition, and reload YouTube tabs.</p>
 </section>
 
 <section id="saved">
@@ -285,18 +285,18 @@ vantv subs [on|off|&lt;lang&gt;]</code></pre></div>
   <div class="code"><pre><code>cd ~/dev/castit/youtube
 npm test                                  # whole castit suite
 npm run depr                              # receiver → Pi (restarts it; ends a playing cast)
-npm run depb                              # Brave extension → unpacked folder; click Reload
-npm run depf                              # Firefox alternative → install prompt
+npm run depb                              # Brave → extension/dist/brave/; click Reload
+npm run depf                              # unmaintained Firefox → extension/dist/firefox/van-tv.xpi
 bash receiver/deploy.sh status            # health, unit, PID
 bash receiver/deploy.sh update-ytdlp      # when YouTube breaks extraction</code></pre></div>
-  <p>In Brave, open <code>brave://extensions</code>, turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select the folder printed by the build. Keep that folder in place; on updates, build again and click <b>Reload</b> on the extension card. Reload open YouTube tabs after installing or updating.</p>
+  <p>In Brave, open <code>brave://extensions</code>, turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select <code>~/dev/castit/youtube/extension/dist/brave/</code>. If upgrading from the old folder, first remove the old Van TV extension and load it again from this new path. Keep the folder in place; on later updates, build again and click <b>Reload</b> on the extension card. Reload open YouTube tabs after installing or updating.</p>
   <ul>
     <li><code>youtube/local.json</code> (ignored) holds the Pi's SSH target, LAN and optional Tailscale addresses (<code>tailscaleAddress</code>; the status port binds it, retrying until Tailscale is up), audio device, <code>roomCommand</code> and the sender URLs, Tailscale first so the Shortcuts use it. The receiver deploy copies it to the Pi.</li>
     <li>To enable saved videos, set <code>receiver.videoStore</code> to <code>/mnt/EXFAT512/van-tv</code> in that private config and install <code>ffmpeg</code> on the Pi with <code>sudo apt-get install ffmpeg</code>. The receiver still starts and streams when the drive is absent; below 2 GiB free it writes nothing and refuses downloads.</li>
     <li>The daily exFAT snapshot excludes <code>van-tv/</code>; Borg already skips the removable drive, so saved videos are not in those backups.</li>
     <li>Releases live in <code>/home/pi/youtube-cast/releases/</code>; the deploy prints the retained previous release for rollback.</li>
     <li>Pairing identity, settings, queue and history live in <code>~/.local/state/youtube-cast/</code> on the Pi. Never delete it to update.</li>
-    <li>Optional YouTube watch history: <code>zsh firefox/push-youtube-cookies.zsh</code> uses Brave by default; add <code>--browser firefox</code> for Firefox. Sign in to YouTube in the chosen profile first; macOS may ask for Keychain access for the Brave export. <code>--remove</code> turns it off.</li>
+    <li>Optional YouTube watch history: <code>zsh cookies/push-youtube-cookies.zsh</code> uses Brave by default; add <code>--browser firefox</code> for Firefox. Sign in to YouTube in the chosen profile first; macOS may ask for Keychain access for the Brave export. <code>--remove</code> turns it off.</li>
   </ul>
   <h3>iPhone Shortcuts</h3>
   <div class="code"><pre><code>cd ~/dev/castit
