@@ -41,7 +41,7 @@
   <dt>Open</dt><dd>Use the picker's address over Tailscale. The page is at <code>/</code>; old <code>/next/</code> links redirect there. There is no login: anyone on the tailnet who can reach the service can use it.</dd>
   <dt>Kind</dt><dd>A Pi user service with a tmux supervisor, a FastAPI backend, a React + Mantine page and a CLI. The Mac pushes its own session list while awake.</dd>
   <dt>Source</dt><dd><a href="https://github.com/JakeIwen/llm-switchboard">JakeIwen/llm-switchboard</a> · checkout <code>~/dev/llm-switchboard</code>.</dd>
-  <dt>Updated</dt><dd>2026-12-06</dd>
+  <dt>Updated</dt><dd>2026-12-07</dd>
 </dl>
 
 <section id="page">
@@ -139,6 +139,7 @@
     <li><strong>Clear a lock:</strong> check the session first and clear only when the earlier request is finished or lost. Use <strong>Clear after checking the session</strong> on the tablet, then confirm with <strong>Clear this lock</strong>, or inspect <code>llm-switchboard desk status</code> and run <code>llm-switchboard desk clear &lt;session&gt; &lt;lock id&gt;</code>. A clear can be refused while delivery is in progress or, when delivery cannot be verified, while the session's channel process is still running; stop the session first in that case. Do not blindly retry an unknown request. If Clear is not confirmed within 20 seconds, the page shows “Clear result unknown: the hub could not be reached.” and does not retry it; check the session and lock before acting.</li>
     <li><strong>Text:</strong> after trimming, prompts must be nonempty, at most 4,096 UTF-8 bytes, and cannot start with <code>/</code>, <code>+</code> or <code>!</code>. Control characters are refused except newline and tab; bidirectional controls and Unicode line/paragraph separators are also refused.</li>
     <li><strong>Troubleshooting:</strong> if the hub is not running, check <code>systemctl --user status llm-switchboard-desk</code>. For the tablet link, check <code>systemctl --user status llm-switchboard-desk-adb</code> and accept the tablet's USB debugging prompt. For an acknowledgement with an unknown result, do not retry; look at the session's pane.</li>
+    <li><strong>Reply audio:</strong> if “stop it” is not heard, check the Settings switch; the speaker may drown it out, so tap instead or use a headset. A beep during a reply is the tablet recognizer starting to listen. If replies are not read aloud after a reload, tap <strong>Allow reading</strong>.</li>
   </ul>
 </section>
 
@@ -358,7 +359,11 @@ llm-switchboard desk relay-install --unload</code></pre></div>
     <tr><td class="lead-cell">Request outstanding</td><td data-label="Tap">No action; wait and check the session.</td></tr>
     <tr><td class="lead-cell">Unavailable or Unavailable: <em>blocker</em></td><td data-label="Tap">No action; resolve the page-wide or target blocker.</td></tr>
   </tbody></table></div>
-  <p>If a tile or the conversation's Send control is replaced between finger-down and finger-up, that tap does nothing; a fresh tap works. A changed tile cannot turn a Play into a Start. In Drive, replies arriving outside a conversation are not spoken automatically: the tile says “Reply waiting”, and a tap plays it. The first snapshot after pairing or activation is history, not unheard replies.</p>
+  <p>If a tile or the conversation's Send control is replaced between finger-down and finger-up, that tap does nothing; a fresh tap works. A changed tile cannot turn a Play into a Start.</p>
+  <p>Replies arriving while Drive is showing and no conversation screen is open are read aloud oldest first as the session label followed by its spoken summary. Replies that arrived in Desk or before the page loaded are not read automatically: their tile says “Reply waiting”; tap it to play. Nothing is read while a conversation screen is open, including an ended conversation that stays on screen; tap <strong>Close</strong> to let reading resume. If the browser refuses speech before your first tap after loading, tap <strong>Allow reading</strong>.</p>
+  <p>While a reply plays, say “stop it” or tap its “Playing. Tap to stop” tile, the <strong>Stop reading &lt;label&gt;</strong> button in either view, or <strong>Stop</strong> on the conversation screen. Stopping a conversation reply keeps the conversation going; the mic opens again about 1.5 seconds later. Stopping automatic Drive reading holds already waiting replies for a tap; later arrivals are read normally. This stops replies only, not draft read-back or short cues. A reply containing “stop it” may stop itself through the speaker; its text remains on screen and can be played again.</p>
+  <p>In Settings, <strong>Listen for 'stop it' while a reply is read</strong> is on by default. Its hint says: “Chrome can send cabin sound, including reply audio, to Google's speech service without a tap while a reply is read.” This is the same service dictation uses. Turn it off to prevent listening during replies; the tap controls still stop reading.</p>
+  <p>If listening is disabled after a fault, replies and tap controls still work. The page may say “Listening for 'stop it' was turned off: speech was cut short while it listened. Reload to try again.” or “Listening for 'stop it' was turned off: speech stalled while it listened. Reload to try again.” If the mic does not close, it says “The mic did not close. Reload the page.” Once it closes, it may say “The mic has closed. Listening for 'stop it' stays off. Turn it on again in Settings.”</p>
   <p>Above the grid, notices identify a tapped send whose delivery is unknown or was handed off without a seen reply. Check the named session; <strong>Dismiss</strong> hides the notice, not the delivery evidence. A reply removes its notice. A startup-warning notice asks you to open Desk. Page-wide Start blockers also appear above the grid.</p>
   <p>Drive tries to keep the screen awake while visible. If the screen wake lock is refused or lost, “Screen wake lock unavailable.” appears; Drive remains usable. A conversation uses its own wake lock and ends if that lock is lost.</p>
   <p>In a Drive conversation, the overlay shows a phase word (STARTING, LISTENING, SPEAKING, SENDING, WAITING or ENDED), draft, words being heard, reply and end reason. <strong>Send</strong>, <strong>Read back</strong> and <strong>Scratch</strong> work while listening; <strong>End</strong> ends it. Send confirms exactly the draft shown without review; it is unavailable when the draft is empty or words are still being heard, and a changed draft cancels the tap. The spoken commands below still work.</p>
@@ -388,11 +393,11 @@ llm-switchboard desk relay-install --unload</code></pre></div>
   <p>A full-screen overlay covers the page for the whole conversation and shows the session's name, the state in words, the draft and the words being heard, and, once the reply has come, the reply's full text. The page behind it is not reachable. <strong>End conversation</strong> stops it at any time; after the end the same control reads <strong>Close</strong>.</p>
   <div class="table-wrap"><table class="stack"><thead><tr><th>Overlay shows</th><th>Meaning</th></tr></thead><tbody>
     <tr><td class="lead-cell">Starting. The mic is closed.</td><td data-label="Meaning">Checking the target and asking the hub for permission.</td></tr>
-    <tr><td class="lead-cell">Listening.</td><td data-label="Meaning">The only state with an open mic.</td></tr>
+    <tr><td class="lead-cell">Listening.</td><td data-label="Meaning">The mic is open for the next draft.</td></tr>
     <tr><td class="lead-cell">Speaking. The mic is closed.</td><td data-label="Meaning">A read-back or a cue.</td></tr>
     <tr><td class="lead-cell">Sending. The mic is closed.</td><td data-label="Meaning">The draft is going to the hub. It is never retried.</td></tr>
     <tr><td class="lead-cell">Sent. Waiting for the reply. The mic is closed.</td><td data-label="Meaning">After “Sent.”; the silence while the session works.</td></tr>
-    <tr><td class="lead-cell">Reading the reply. The mic is closed.</td><td data-label="Meaning">The reply's spoken text is playing; “No spoken summary.” when it has none. Then a new turn starts with an empty draft.</td></tr>
+    <tr><td class="lead-cell">Reading the reply. Say 'stop it' or tap Stop.<br>Reading the reply. Tap Stop to interrupt.</td><td data-label="Meaning">The reply's spoken text is playing; “No spoken summary.” when it has none. The first line appears while the stop listener is open. Then a new turn starts with an empty draft.</td></tr>
     <tr><td class="lead-cell">Conversation ended: <em>reason</em>.</td><td data-label="Meaning">The mic is closed and the draft is gone. The overlay stays until you tap <strong>Close</strong>, except for ordinary Drive ends described above. Only a new tap starts another conversation.</td></tr>
   </tbody></table></div>
   <p>While a conversation runs, Desk's Dictate, Review, Send, Test and Play are disabled and the page does not speak new replies itself. A reply is spoken once, by the conversation. Nothing in a conversation clears a lock, retries a request, acknowledges a startup warning, changes the target or enrolls anything.</p>
@@ -421,7 +426,7 @@ llm-switchboard desk relay-install --unload</code></pre></div>
     <li>speech recognition did not start</li>
     <li>speech recognition keeps stopping</li>
   </ul>
-  <p>Every other end is silent. The overlay shows the reason and nothing is spoken. That includes every end the hub brings, because the page cannot tell whether another page now owns the speaker.</p>
+  <p>Every other end has no spoken closing phrase. In Drive, a short two-note tone can sound instead; the overlay shows the reason. That includes ends the hub brings, because the page cannot tell whether another page now owns the speaker.</p>
   <div class="table-wrap"><table class="stack"><thead><tr><th>Silent end shown</th><th>Meaning</th></tr></thead><tbody>
     <tr><td class="lead-cell" colspan="2"><strong>The hub said no, or hiccuped</strong></td></tr>
     <tr><td class="lead-cell">a hub call failed: HTTP <em>status</em></td><td data-label="Meaning">A status other than 200 (a 401 has its own reason, below) to any call the page makes, including its own background calls. The HTTP text is provisional: when that call's own response body arrives, its reason can replace it.</td></tr>
