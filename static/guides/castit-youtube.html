@@ -128,7 +128,7 @@
   <p class="small">The app has no speed menu or CC control for Van TV; use the sidebar, status page or <code>vantv</code> for those.</p>
 </section>
 
-<section id="browser">
+<section id="browser"><span id="firefox"></span>
   <h2>Browser remote</h2>
   <p>In Brave, pin <b>Van TV</b> and click it to open the side panel; use Brave's panel close button to hide it. At <code>brave://extensions/shortcuts</code>, assign <b>Open the Van TV remote</b> to open the panel in the active window; the shortcut does not toggle it. On YouTube, the player's <b>Van TV</b> button casts the current playhead and pauses the page once accepted; <b>Alt+Shift+V</b> also casts the active tab if the shortcut is available. Right-click a video link or watch page for <b>Van TV: Cast Now</b>. To queue the active tab instead, use <b>Queue</b> in the remote. <b>Save</b> in the bottom row keeps a copy without interrupting playback.</p>
   <div class="mock" aria-label="Mock-up of the Van TV sidebar">
@@ -186,7 +186,7 @@
       <tr><td>/</td><td>Show or hide the shortcut list</td></tr>
     </tbody>
   </table></div>
-  <p class="small">Brave update: run <code>npm run depb</code> from <code>~/dev/castit/youtube</code>, then click <b>Reload</b> for Van TV at <code>brave://extensions</code>. Firefox (unmaintained): run <code>npm run depf</code>, click <b>Add</b> in Firefox Developer Edition, and reload YouTube tabs.</p>
+  <p class="small">Brave update: run <code>npm run depb</code> from <code>~/dev/castit/youtube</code>, then click <b>Reload</b> for Van TV at <code>brave://extensions</code> if its card loads from <code>extension/dist/brave/</code>; an install from the old <code>youtube/firefox</code> folder needs the one-time move under <a href="#deploy">Deploy</a>. Firefox (unmaintained): in <code>local.json</code>, rename <code>senders.extensionId</code> to <code>senders.firefoxExtensionId</code>, keeping its value, then run <code>npm run depf</code>, click <b>Add</b> in Firefox Developer Edition, and reload YouTube tabs.</p>
 </section>
 
 <section id="saved">
@@ -289,7 +289,7 @@ npm run depb                              # Brave → extension/dist/brave/; cli
 npm run depf                              # unmaintained Firefox → extension/dist/firefox/van-tv.xpi
 bash receiver/deploy.sh status            # health, unit, PID
 bash receiver/deploy.sh update-ytdlp      # when YouTube breaks extraction</code></pre></div>
-  <p>In Brave, open <code>brave://extensions</code>, turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select <code>~/dev/castit/youtube/extension/dist/brave/</code>. If upgrading from the old folder, first remove the old Van TV extension and load it again from this new path. Keep the folder in place; on later updates, build again and click <b>Reload</b> on the extension card. Reload open YouTube tabs after installing or updating.</p>
+  <p>In Brave, open <code>brave://extensions</code>, turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select <code>~/dev/castit/youtube/extension/dist/brave/</code>. If upgrading from the old folder, first remove the old Van TV extension and load it again from this new path, then pin Van TV and reassign its shortcut at <code>brave://extensions/shortcuts</code>. Keep the folder in place; on later updates, build again and click <b>Reload</b> on the extension card. Reload open YouTube tabs after installing or updating.</p>
   <ul>
     <li><code>youtube/local.json</code> (ignored) holds the Pi's SSH target, LAN and optional Tailscale addresses (<code>tailscaleAddress</code>; the status port binds it, retrying until Tailscale is up), audio device, <code>roomCommand</code> and the sender URLs, Tailscale first so the Shortcuts use it. The receiver deploy copies it to the Pi.</li>
     <li>To enable saved videos, set <code>receiver.videoStore</code> to <code>/mnt/EXFAT512/van-tv</code> in that private config and install <code>ffmpeg</code> on the Pi with <code>sudo apt-get install ffmpeg</code>. The receiver still starts and streams when the drive is absent; below 2 GiB free it writes nothing and refuses downloads.</li>
