@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "notes": [
-    "Coverage: 58 BetterTouchTool mappings, one live hidutil remap and 59 terminal mappings, source-checked 2026-11-04 (the three Brave rows 2026-12-07). Terminal editing is installed and conditional on a new or reloaded zsh session; existing shells need reload. Configuration verification is not a successful live-key test.",
-    "BTT coverage retains all 47 shortcuts and 11 typed sequences: 40 enabled, 17 conditional and one disabled. All retained rows belong to active presets and none are Trash-linked. Enabled means the saved binding is on, not that its action passed a live test.",
+    "Coverage: 59 BetterTouchTool mappings, one live hidutil remap and 59 terminal mappings, source-checked 2026-11-04 (the four Brave rows and the hidutil remap 2026-12-07). Terminal editing is installed and conditional on a new or reloaded zsh session; existing shells need reload. Configuration verification is not a successful live-key test.",
+    "BTT coverage retains all 48 shortcuts and 11 typed sequences: 40 enabled, 18 conditional and one disabled. All retained rows belong to active presets and none are Trash-linked. Enabled means the saved binding is on, not that its action passed a live test.",
     "Consecutive keycaps are sequence steps; plus signs indicate a chord. Alphabetic sequence labels name physical keys, not required uppercase characters. Keyboard region selection and mouse selection are distinct; check each mapping’s conditions.",
     "Key labels use the US/macOS virtual-key convention. Hardware filters and non-US layouts remain unverified. Seven named targets exist only in inactive presets; explicit dispatch, overlapping seek thresholds and brightness conflicts remain untested. See each row’s limitations.",
     "Private expansion text, clipboard contents, saved destinations, network identities and executable payloads are withheld. Insert saved text (private) deliberately does not reveal its content.",
@@ -755,6 +755,22 @@
       "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
       "sources": [
         "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1169_build_2026112302#75A146E3-2687-457E-AEC0-7314150872D0"
+      ],
+      "verified": "2026-12-07"
+    },
+    {
+      "id": "btt-43f18399-fee7-4bfd-a41b-d85c9c36d68e",
+      "provider": "BetterTouchTool",
+      "scope": "Brave",
+      "keys": [
+        "F16"
+      ],
+      "action": "Send Ctrl+Shift+V in Brave: Van TV’s Activate the extension shortcut, the same as clicking its toolbar button (side panel).",
+      "status": "conditional",
+      "conditions": "Brave frontmost; in other apps F16 passes through unchanged.",
+      "limitations": "Works only while Ctrl+Shift+V is assigned to Van TV in Brave's extension shortcuts. Installed and saved state verified; the physical key was not live-tested.",
+      "sources": [
+        "~/dev/scripts/macbook/bettertouchtool/install_vantv_key.py"
       ],
       "verified": "2026-12-07"
     },
@@ -1525,14 +1541,14 @@
       "keys": [
         "Dictation key (F5 position)"
       ],
-      "action": "Send F16 instead of the dictation/voice-command key; Van TV in Firefox uses F16 to show or hide its sidebar.",
+      "action": "Send F16 instead of the dictation/voice-command key; in Brave, a BetterTouchTool trigger turns F16 into Van TV’s Ctrl+Shift+V.",
       "status": "enabled",
       "conditions": "",
       "limitations": "This remaps the consumer voice-command usage, not every ordinary F5 key. F16 behavior belongs to the receiving application. F13–F15 were avoided because Firefox on macOS reads them as PrintScreen, ScrollLock and Pause.",
       "sources": [
         "~/dev/scripts/macbook/launchagents/com.jacobr.dictation-key-f16.plist"
       ],
-      "verified": "2026-11-05"
+      "verified": "2026-12-07"
     },
     {
       "id": "zsh-external-editor",
