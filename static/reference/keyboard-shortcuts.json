@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "notes": [
-    "Coverage: 55 BetterTouchTool mappings, one live hidutil remap and 59 terminal mappings, source-checked 2026-11-04. Terminal editing is installed and conditional on a new or reloaded zsh session; existing shells need reload. Configuration verification is not a successful live-key test.",
-    "BTT coverage retains all 44 shortcuts and 11 typed sequences: 37 enabled, 17 conditional and one disabled. All retained rows belong to active presets and none are Trash-linked. Enabled means the saved binding is on, not that its action passed a live test.",
+    "Coverage: 58 BetterTouchTool mappings, one live hidutil remap and 59 terminal mappings, source-checked 2026-11-04 (the three Brave rows 2026-12-07). Terminal editing is installed and conditional on a new or reloaded zsh session; existing shells need reload. Configuration verification is not a successful live-key test.",
+    "BTT coverage retains all 47 shortcuts and 11 typed sequences: 40 enabled, 17 conditional and one disabled. All retained rows belong to active presets and none are Trash-linked. Enabled means the saved binding is on, not that its action passed a live test.",
     "Consecutive keycaps are sequence steps; plus signs indicate a chord. Alphabetic sequence labels name physical keys, not required uppercase characters. Keyboard region selection and mouse selection are distinct; check each mapping’s conditions.",
     "Key labels use the US/macOS virtual-key convention. Hardware filters and non-US layouts remain unverified. Seven named targets exist only in inactive presets; explicit dispatch, overlapping seek thresholds and brightness conflicts remain untested. See each row’s limitations.",
     "Private expansion text, clipboard contents, saved destinations, network identities and executable payloads are withheld. Insert saved text (private) deliberately does not reveal its content.",
@@ -725,6 +725,55 @@
         "~/dev/scripts/macbook/bettertouchtool/repair_key_sequences.py"
       ],
       "verified": "2026-11-04"
+    },
+    {
+      "id": "btt-b88e0f69-f77d-4fe7-b108-7c79706a0d36",
+      "provider": "BetterTouchTool",
+      "scope": "Brave",
+      "keys": [
+        "Ctrl+Shift+Tab"
+      ],
+      "action": "Send Ctrl+K in Brave.",
+      "status": "enabled",
+      "conditions": "",
+      "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
+      "sources": [
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_990_build_2026102901#B88E0F69-F77D-4FE7-B108-7C79706A0D36"
+      ],
+      "verified": "2026-12-07"
+    },
+    {
+      "id": "btt-75a146e3-2687-457e-aec0-7314150872d0",
+      "provider": "BetterTouchTool",
+      "scope": "Brave",
+      "keys": [
+        "Ctrl+Tab"
+      ],
+      "action": "Send Ctrl+J in Brave.",
+      "status": "enabled",
+      "conditions": "",
+      "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
+      "sources": [
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_990_build_2026102901#75A146E3-2687-457E-AEC0-7314150872D0"
+      ],
+      "verified": "2026-12-07"
+    },
+    {
+      "id": "btt-cf4fc31f-188b-44c7-8ff2-438fec7a72df",
+      "provider": "BetterTouchTool",
+      "scope": "Brave",
+      "keys": [
+        "Option+Cmd+X"
+      ],
+      "action": "Cut selected text, or select and cut the current line when nothing is selected.",
+      "status": "enabled",
+      "conditions": "",
+      "limitations": "Saved keyboard ID 0; its device identity/filtering semantics were not resolved. Falls back to ordinary Cmd+X when selection information is unavailable; line selection uses app keyboard navigation and was not live-tested.",
+      "sources": [
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_990_build_2026102901#CF4FC31F-188B-44C7-8FF2-438FEC7A72DF",
+        "~/dev/scripts/macbook/bettertouchtool/presets/Cut Current Line - Notes Pages Browsers.bttpreset"
+      ],
+      "verified": "2026-12-07"
     },
     {
       "id": "btt-21c64e4d-040c-40d8-a0f4-b612acc3a4b8",
