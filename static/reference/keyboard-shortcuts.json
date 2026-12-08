@@ -767,7 +767,7 @@
       ],
       "action": "Send Ctrl+Shift+V in Brave: Van TV’s Activate the extension shortcut, the same as clicking its toolbar button (side panel).",
       "status": "conditional",
-      "conditions": "Brave frontmost; in other apps F16 passes through unchanged.",
+      "conditions": "Brave frontmost; in other apps F16 is the dictation key (Edit > Start/Stop Dictation), when that trigger is installed.",
       "limitations": "Works only while Ctrl+Shift+V is assigned to Van TV in Brave's extension shortcuts. Installed and saved state verified; the physical key was not live-tested.",
       "sources": [
         "~/dev/scripts/macbook/bettertouchtool/install_vantv_key.py"
@@ -999,6 +999,23 @@
         "~/dev/scripts/macbook/bettertouchtool/presets/Cut Current Line - Notes Pages Browsers.bttpreset"
       ],
       "verified": "2026-11-04"
+    },
+    {
+      "id": "btt-6d0a6851-6ff2-5a52-8f16-50c29e73db88",
+      "provider": "BetterTouchTool",
+      "scope": "Every app except Brave",
+      "keys": [
+        "F16"
+      ],
+      "action": "Press the frontmost app's Edit > Start Dictation item, or Stop Dictation when the menu offers that, so the key toggles dictation from its real state; an app with no such item ignores the key.",
+      "status": "conditional",
+      "conditions": "Any app other than Brave frontmost; in Brave, F16 is the Van TV key.",
+      "limitations": "English menu titles only. Not applied yet: install with btt.py dictation-key --apply, so the physical key was not live-tested. Needs BetterTouchTool's Accessibility access. The Globe double-tap and every dictation setting are unchanged.",
+      "sources": [
+        "~/dev/scripts/macbook/bettertouchtool/install_dictation_key.py",
+        "~/dev/scripts/macbook/bettertouchtool/dictation_menu.js"
+      ],
+      "verified": "2026-12-08"
     },
     {
       "id": "btt-2d2e98c0-7a74-4f83-8a12-663503dc4133",
@@ -1541,7 +1558,7 @@
       "keys": [
         "Dictation key (F5 position)"
       ],
-      "action": "Send F16 instead of the dictation/voice-command key; in Brave, a BetterTouchTool trigger turns F16 into Van TV’s Ctrl+Shift+V.",
+      "action": "Send F16 instead of the dictation/voice-command key; in Brave, a BetterTouchTool trigger turns F16 into Van TV’s Ctrl+Shift+V; in other apps another presses the app's Edit > Start/Stop Dictation item.",
       "status": "enabled",
       "conditions": "",
       "limitations": "This remaps the consumer voice-command usage, not every ordinary F5 key. F16 behavior belongs to the receiving application. F13–F15 were avoided because Firefox on macOS reads them as PrintScreen, ScrollLock and Pause.",
