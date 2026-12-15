@@ -15,6 +15,7 @@
   <a href="#page">The page and its rows</a>
   <a href="#keep">Keep running</a>
   <a href="#voice-desk">Voice desk</a>
+  <a href="#desk-prime">Desk Prime</a>
   <a href="#desk-mac">Voice desk: Mac link</a>
   <a href="#conversation">Conversation mode</a>
   <a href="#drive-view">Drive view</a>
@@ -41,7 +42,7 @@
   <dt>Open</dt><dd>Use the picker's address over Tailscale. The page is at <code>/</code>; old <code>/next/</code> links redirect there. There is no login: anyone on the tailnet who can reach the service can use it.</dd>
   <dt>Kind</dt><dd>A Pi user service with a tmux supervisor, a FastAPI backend, a React + Mantine page and a CLI. The Mac pushes its own session list while awake.</dd>
   <dt>Source</dt><dd><a href="https://github.com/JakeIwen/llm-switchboard">JakeIwen/llm-switchboard</a> · checkout <code>~/dev/llm-switchboard</code>.</dd>
-  <dt>Updated</dt><dd>2026-12-08</dd>
+  <dt>Updated</dt><dd>2026-12-15</dd>
 </dl>
 
 <section id="page">
@@ -143,6 +144,15 @@
     <li><strong>Reply audio:</strong> if “stop it” is not heard, check the Settings switch; the speaker may drown it out, so tap <strong>Stop it</strong> instead or use a headset. A beep during a reply is the tablet recognizer starting to listen. If replies are not read aloud after a reload, tap <strong>Allow reading</strong>.</li>
     <li><strong>Mute the mic:</strong> tap <strong>Mute the mic</strong> (in Desk or Drive) to keep the page from opening any microphone by itself, including the “stop it” listener; replies are still read aloud. See <a href="#pausing-listening">Muting the mic</a>. If the page says the mic is muted after a reload, the mute was saved: tap <strong>Unmute the mic</strong>.</li>
   </ul>
+  <h3 id="desk-prime">Desk Prime</h3>
+  <p>On the paired tablet's Desk view, select the primary Claude session and open <strong>Prime</strong> in the compose area. Type or use <strong>Dictate</strong> as usual. Check the displayed text and the host, label and session ID before tapping an action. The tap commits one round; dictation alone sends nothing. There's no further confirmation for each send.</p>
+  <p><strong>Collect status</strong> asks the primary and up to two other sessions you explicitly check for a brief progress report, blockers and next step. It neither sends nor clears your draft, and needs no task assessment or token. Normal Desk send checks still apply; the activity badge is only a display. The report itself is read-only: ongoing work should continue, and waiting or stopped work should stay that way. A status request isn't an answer, approval or reason to resume.</p>
+  <p><strong>Delegate task</strong> is for one bounded, reversible task in the primary session only. Before you tap, the page tells you that the exact draft shown goes to Claude for assessment. The assessment does not receive target metadata, transcripts or replies, but anything private you put in the draft goes with it. Normal transcript and provider handling still apply.</p>
+  <p>Task delegation is disabled unless the Pi hub has a usable, dedicated Claude Code setup token provisioned privately by its owner. A missing or unusable token means no task is sent; there's no fallback to ordinary delivery or paid API calls. If Prime asks a question or holds a task, rephrase it as a clear, routine request or discuss the exception directly with the session under its own rules. Prime never forwards a bare approval or grants an override.</p>
+  <p>Passing assessment isn't permission to skip safeguards. Desk still checks that sends are allowed and the destination is current; the recipient must independently check scope, who owns the work, and safeguards such as tests, review and reversibility. Dictation and assessment can be wrong. Prime does not sandbox the recipient or replace its existing checks.</p>
+  <p>Prime sends one at a time. A changed draft or destination, leaving the page, switching to Drive or conversation, a refusal, expiry or uncertain delivery can leave a round partly sent. <strong>Stop remaining</strong> stops only steps not yet posted; it can't recall a send. Read each target's outcome separately: unknown is neither a refusal nor proof of delivery. Check the session or a matching reply before acting, including before reloading a replaced page. Prime does not retry checks or sends.</p>
+  <p>Read replies together in Prime and tap <strong>Play</strong> for an extra target's reply. The primary uses Desk's usual automatic reading rules above. Prime keeps the round only on the open page; it doesn't send follow-ups based on replies. Regular <strong>Review</strong> and <strong>Send</strong> are separate. Prime isn't part of Drive or conversation mode and doesn't run terminal commands or reach Codex.</p>
+
   <h3>Terminal commands</h3>
   <p>Select an enrolled Pi Claude session started by the switchboard. Restart the session if it was started before terminal commands were installed; restarting just the service leaves the old session running. Mac and hand-started sessions cannot run commands from the desk.</p>
   <p>Type one command on a single printable ASCII line in the desk's main text box and tap <strong>Review</strong>. Check “Run in &lt;label&gt;'s terminal” and the command, then tap <strong>Run command</strong> instead of Send. Voice-confirmed sends and Drive conversation sends still follow the prompt rules. The desk runs only the commands below; other slash commands are refused, and <code>+</code> shortcuts and <code>!</code> shell input are neither prompts nor supported terminal commands.</p>
