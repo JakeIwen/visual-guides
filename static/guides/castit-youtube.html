@@ -34,7 +34,7 @@
   <dt>Kind</dt><dd>A Node service on the Pi (<code>youtube-cast.service</code>) that pairs with YouTube like a TV (DIAL/Lounge) and plays with yt-dlp + mpv; two iPhone Shortcuts; a Brave extension (Firefox is an unmaintained alternative); a zsh CLI.</dd>
   <dt>Source</dt><dd><code>~/dev/castit/youtube</code> · <a href="https://github.com/JakeIwen/castit/tree/main/youtube">JakeIwen/castit</a> (public). Install-specific addresses live in the ignored <code>youtube/local.json</code>.</dd>
   <dt>Status</dt><dd><span class="tag ok">In daily use</span> OpenGL output (fixes A/V drift) and the post-play Sonos check landed 2026-10-22; saved video storage landed 2026-10-30.</dd>
-  <dt>Updated</dt><dd>2026-12-07</dd>
+  <dt>Updated</dt><dd>2026-12-16</dd>
 </dl>
 
 <section id="flow">
@@ -322,6 +322,8 @@ open 'youtube/ios-shortcut/dist/Van TV Queue.shortcut'</code></pre></div>
       <tr><td>Choppy video</td><td>Dropped frames, or 25 fps on the 60 Hz screen</td><td>Sidebar <b>Info</b> shows drops; try Quality 720p.</td></tr>
       <tr><td>Van TV missing from the app's Cast list</td><td>Local Network permission, or phone on the hotspot</td><td>Turn on the permission, or pair with the TV code.</td></tr>
       <tr><td>Van TV Cast / Queue Shortcut times out away from the van</td><td>Tailscale VPN off on the phone, or the Pi has no uplink</td><td>Turn Tailscale on (VPN On Demand keeps it on); check Starlink or the hotspot is up for the Pi.</td></tr>
+      <tr><td>Van TV paired by TV code stopped appearing or responding</td><td>The receiver has a new screen identity. Since December 2026 YouTube requires a screen id secret, so the receiver replaced its older identity</td><td>Pair again with a fresh TV code (<a href="#phone">From the phone</a>).</td></tr>
+      <tr><td>Receiver keeps failing to start; journal shows <code>Receiver startup failed: …</code></td><td>Usually a YouTube Lounge API change; the line names the failing step. Failed starts wait 5 s, doubling to 5 min, before the next try</td><td>Check yt-cast-receiver upstream and <code>receiver/patches/</code>. <code>bash receiver/deploy.sh restart</code> retries at once.</td></tr>
       <tr><td>Every cast fails to load</td><td>YouTube changed; yt-dlp out of date</td><td><code>bash receiver/deploy.sh update-ytdlp</code></td></tr>
       <tr><td>Logs</td><td></td><td><code>ssh vanpi journalctl -u youtube-cast -n 80</code></td></tr>
     </tbody>
