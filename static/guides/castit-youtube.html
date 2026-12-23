@@ -34,7 +34,7 @@
   <dt>Kind</dt><dd>A Node service on the Pi (<code>youtube-cast.service</code>) that pairs with YouTube like a TV (DIAL/Lounge) and plays with yt-dlp + mpv; two iPhone Shortcuts; a Brave extension (Firefox is an unmaintained alternative); a zsh CLI.</dd>
   <dt>Source</dt><dd><code>~/dev/castit/youtube</code> · <a href="https://github.com/JakeIwen/castit/tree/main/youtube">JakeIwen/castit</a> (public). Install-specific addresses live in the ignored <code>youtube/local.json</code>.</dd>
   <dt>Status</dt><dd><span class="tag ok">In daily use</span> OpenGL output (fixes A/V drift) and the post-play Sonos check landed 2026-10-22; saved video storage landed 2026-10-30.</dd>
-  <dt>Updated</dt><dd>2026-12-16</dd>
+  <dt>Updated</dt><dd>2026-12-22</dd>
 </dl>
 
 <section id="flow">
@@ -110,6 +110,7 @@
   </ol>
   <p>The Shortcuts pass the shared text to the receiver without detecting links themselves. The receiver finds the YouTube link inside it; titles and trailing words are fine. Run either Shortcut directly from the Shortcuts app to use the link on the clipboard.</p>
   <p>The Shortcuts call the Pi's Tailscale address, so they work on the van Wi-Fi and away from it, including when the phone is the hotspot. Two things must hold: the Tailscale VPN is on in the phone (its <b>VPN On Demand</b> setting keeps it on), and the Pi has a route to the phone (direct over the van LAN when both are there; the Pi's uplink otherwise, so Starlink or the hotspot must be up). Without Tailscale, use the YouTube app's TV-code route below.</p>
+  <p>When YouTube is unreachable, phones cannot cast or pair through the YouTube app. The local API, Brave remote and <code>vantv</code> still work: play saved videos and use the queue, playback controls and volume. Streaming an unsaved video still needs YouTube. The receiver checks again after 5 s, doubling the delay up to 5 min, and connects automatically when YouTube returns; if a video is playing, it waits until playback stops.</p>
   <h3>YouTube app</h3>
   <ol>
     <li>On the van Wi-Fi, open the YouTube app, tap <b>Cast</b> and choose <b>Van TV</b>.</li>
@@ -123,6 +124,7 @@
     <li>YouTube app → Settings → Watch on TV → <b>Enter TV code</b>.</li>
     <li>Van TV now appears under Cast.</li>
   </ol>
+  <p>When YouTube is unreachable, the status page says <b>Phone pairing unavailable while YouTube is unreachable</b> and disables the fresh-code button.</p>
   <h3>Status page fallback</h3>
   <p>In Safari: <b>Share → Copy</b> the video's link, open the status page, paste it into <b>YouTube link</b>, then <b>Cast</b> or <b>Add to Queue</b>. Text around the link is accepted here too. <b>Share → Add to Home Screen</b> on that page gives it an icon. Van Wi-Fi, or the Tailscale address.</p>
   <p class="small">The app has no speed menu or CC control for Van TV; use the sidebar, status page or <code>vantv</code> for those.</p>
@@ -167,6 +169,7 @@
     <li>Upcoming: click to play now, drag the grip (or Alt+↑/↓) to reorder, ↗ opens YouTube, × removes. ⌘/Ctrl- or middle-click a title opens YouTube in a background tab.</li>
     <li>Cast, queue or save the active tab's video.</li>
   </ol>
+  <p>When YouTube is unavailable, <b>Info</b> shows <q>YouTube unreachable: phones can't cast; saved videos and this remote still work. Retrying.</q> During backoff or connection it shows <q>Connecting to YouTube…</q>; if playback is delaying reconnection it shows <q>YouTube reachable; connecting when playback stops.</q> A warning symbol remains visible when Info is collapsed.</p>
   <p>Firefox is an unmaintained alternative. Its toolbar button and <b>F16</b> toggle the sidebar; change the shortcut in <b>Manage Extension Shortcuts</b>. Its context menu also supports <b>Shift-click</b> to queue a video next from the start.</p>
   <h3>Keyboard shortcuts</h3>
   <p>Click anywhere in the sidebar, then use YouTube's player keys; <b>/</b> shows the same list there. A key acts only when its sidebar control would. Ctrl, ⌘ and Alt combinations, text fields and the Quality menu keep their own keys; while a dialog is open only the key that opened it and Escape act.</p>
@@ -270,12 +273,12 @@ vantv subs [on|off|&lt;lang&gt;]</code></pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Endpoint</th><th>Body / result</th></tr></thead>
     <tbody>
-      <tr><td><code>GET /api/status</code></td><td>Player state, video, position, settings, <code>queue</code>, <code>played</code>, <code>canPlayNext</code>, <code>diagnostics</code>, <code>source</code>, current-video <code>download</code>, <code>library.available</code>, pairing code; while a video loads, <code>loading</code>: <code>{"phase": "resolve"|"start"|"buffer", "elapsed": s, "expected": s|null}</code>.</td></tr>
+      <tr><td><code>GET /api/status</code></td><td>Player state, video, position, settings, <code>queue</code>, <code>played</code>, <code>canPlayNext</code>, <code>diagnostics</code>, <code>source</code>, current-video <code>download</code>, <code>library.available</code>, pairing code and <code>pairing.available</code>; <code>ok</code> means the local API/player is usable even offline. <code>lounge: {state, retryAt}</code> reports YouTube connection state and the next retry (ISO timestamp or null); while a video loads, <code>loading</code>: <code>{"phase": "resolve"|"start"|"buffer", "elapsed": s, "expected": s|null}</code>.</td></tr>
       <tr><td><code>POST /api/cast</code></td><td><code>{"videoId": …}</code> or <code>{"url": "https://youtu.be/…?t=90"}</code>, optional <code>position</code> and <code>title</code>. 202 while loading.</td></tr>
       <tr><td><code>POST /api/control</code></td><td><code>action</code>: pause, resume, toggle, stop, next, previous, seek, audio_delay, speed, volume, mute, quality, subtitles, <code>download</code> (optional <code>id</code>), <code>delete_saved</code> (<code>id</code>). Download returns when accepted; poll status/library for completion.</td></tr>
       <tr><td><code>POST /api/queue</code></td><td><code>action</code>: add (<code>videoId</code> or <code>url</code>, optional <code>title</code>), play (<code>key</code>), remove (<code>key</code>, or <code>current</code>: the playing video's id), move (<code>key</code>, <code>index</code>), clear (upcoming and history).</td></tr>
       <tr><td><code>GET /api/library</code></td><td><code>{available, freeBytes, channels, downloads}</code>; channels are case-insensitively sorted and videos are newest saved first. With no drive, <code>freeBytes</code> is <code>null</code> and <code>channels</code> is empty.</td></tr>
-      <tr><td><code>GET /health</code></td><td>Supervisor health, no pairing data.</td></tr>
+      <tr><td><code>GET /health</code></td><td>Deploy/supervisor health, no pairing data. HTTP 200 only when the local API is ready and YouTube is connected; otherwise 503.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -290,6 +293,7 @@ npm run depf                              # unmaintained Firefox → extension/d
 bash receiver/deploy.sh status            # health, unit, PID
 bash receiver/deploy.sh update-ytdlp      # when YouTube breaks extraction</code></pre></div>
   <p>In Brave, open <code>brave://extensions</code>, turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select <code>~/dev/castit/youtube/extension/dist/brave/</code>. If upgrading from the old folder, first remove the old Van TV extension and load it again from this new path, then pin Van TV and reassign its shortcut at <code>brave://extensions/shortcuts</code>. Keep the folder in place; on later updates, build again and click <b>Reload</b> on the extension card. Reload open YouTube tabs after installing or updating.</p>
+  <p><code>controller.sh start</code> keeps an existing API-ready receiver running even when YouTube is offline; status, install, restart and verify require full YouTube connection health.</p>
   <ul>
     <li><code>youtube/local.json</code> (ignored) holds the Pi's SSH target, LAN and optional Tailscale addresses (<code>tailscaleAddress</code>; the status port binds it, retrying until Tailscale is up), audio device, <code>roomCommand</code> and the sender URLs, Tailscale first so the Shortcuts use it. The receiver deploy copies it to the Pi.</li>
     <li>To enable saved videos, set <code>receiver.videoStore</code> to <code>/mnt/EXFAT512/van-tv</code> in that private config and install <code>ffmpeg</code> on the Pi with <code>sudo apt-get install ffmpeg</code>. The receiver still starts and streams when the drive is absent; below 2 GiB free it writes nothing and refuses downloads.</li>
@@ -323,7 +327,9 @@ open 'youtube/ios-shortcut/dist/Van TV Queue.shortcut'</code></pre></div>
       <tr><td>Van TV missing from the app's Cast list</td><td>Local Network permission, or phone on the hotspot</td><td>Turn on the permission, or pair with the TV code.</td></tr>
       <tr><td>Van TV Cast / Queue Shortcut times out away from the van</td><td>Tailscale VPN off on the phone, or the Pi has no uplink</td><td>Turn Tailscale on (VPN On Demand keeps it on); check Starlink or the hotspot is up for the Pi.</td></tr>
       <tr><td>Van TV paired by TV code stopped appearing or responding</td><td>The receiver has a new screen identity. Since December 2026 YouTube requires a screen id secret, so the receiver replaced its older identity</td><td>Pair again with a fresh TV code (<a href="#phone">From the phone</a>).</td></tr>
-      <tr><td>Receiver keeps failing to start; journal shows <code>Receiver startup failed: …</code></td><td>Usually a YouTube Lounge API change; the line names the failing step. Failed starts wait 5 s, doubling to 5 min, before the next try</td><td>Check yt-cast-receiver upstream and <code>receiver/patches/</code>. <code>bash receiver/deploy.sh restart</code> retries at once.</td></tr>
+      <tr><td>Phone casting unavailable; receiver still responds</td><td>YouTube is unreachable or reconnecting. A library termination can restart the receiver and interrupt playback; the network-loss watchdog waits for playback to stop before restarting</td><td>Use saved videos and the local remote while offline. The receiver retries automatically, starting at 5 s and doubling up to 5 min; it connects after playback stops.</td></tr>
+      <tr><td>Receiver keeps failing to start; journal shows <code>Receiver startup failed: …</code></td><td>The line names the failing step; failed starts wait 5 s, doubling to 5 min, before the next try</td><td>Check connectivity, yt-cast-receiver upstream and <code>receiver/patches/</code>. <code>bash receiver/deploy.sh restart</code> retries at once.</td></tr>
+      <tr><td>Cast fails while starting the player</td><td>mpv has 20 s to start; cold starts on the Pi can take 5–7 s</td><td>Check the failed cast's journal line for its phase and reason, then retry.</td></tr>
       <tr><td>Every cast fails to load</td><td>YouTube changed; yt-dlp out of date</td><td><code>bash receiver/deploy.sh update-ytdlp</code></td></tr>
       <tr><td>Logs</td><td></td><td><code>ssh vanpi journalctl -u youtube-cast -n 80</code></td></tr>
     </tbody>
