@@ -455,6 +455,8 @@ details pre {
   .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .facts dt { margin-top: .6rem; }
   .facts dt:first-child { margin-top: 0; }
+  /* A sentence-length status tag would otherwise widen the whole page. */
+  .facts .tag { white-space: normal; }
   .guide-row { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
   .guide-head { display: none; }
   .guide-meta .label { display: inline; color: var(--muted); margin-right: .35rem; }
