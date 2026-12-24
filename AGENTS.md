@@ -1,8 +1,7 @@
 # Visual Guides
 
 Standalone public source repository: `JakeIwen/visual-guides`. The local checkout
-is `~/dev/visual-guides`; it was extracted from `JakeIwen/scripts` with its four
-guide commits preserved. Do not add a second copy to the scripts repository.
+is `~/dev/visual-guides`. Do not add a second copy to the scripts repository.
 
 ## Where things live
 
@@ -103,8 +102,7 @@ Both readers reject Unicode control/format and line/paragraph separators;
 a leading UTF-8 BOM in a JSON file is accepted.
 
 The keyboard catalog's first note states its current coverage counts; keep them
-there only. Its 59 terminal mappings are 18 global iTerm, eight shared profile, 20 existing zsh, the live Copy
-Mode menu shortcut and 12 installed editing mappings. The 12 `terminal-*` editing
+there only. The 12 `terminal-*` editing
 rows are conditional on new/reloaded zsh sessions, emacs/vi insert mode and their
 stated selection/input requirements. Existing shells need `source ~/.zshrc` or a
 new shell to load the widgets and `keys` function. Authenticated iTerm apply and a

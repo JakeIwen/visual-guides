@@ -12,8 +12,7 @@ Local documentation library and guarded A/C infrared controller.
 - Pi: [vanpi.lan:8791](http://vanpi.lan:8791).
 - Source: [JakeIwen/visual-guides](https://github.com/JakeIwen/visual-guides).
 
-This standalone repository retains the guide history extracted from
-`JakeIwen/scripts`. The checkout is `~/dev/visual-guides`.
+The checkout is `~/dev/visual-guides`.
 
 - [Window A/C IR remote](http://vanpi.lan:8791/guides/air-conditioner.html)
 - [mwan3-adaptive](http://vanpi.lan:8791/guides/mwan3-adaptive.html): illustrated

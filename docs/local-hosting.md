@@ -5,8 +5,8 @@ directly, so refreshing a page shows saved HTML/CSS/JS edits. Run `npm run deplo
 after editing to validate, reload Mac Python and deploy to the Pi on port 8791.
 For Mac-only Python updates, use `npm run service:restart`.
 
-The controller follows the ProMaster and LionFeather launchd pattern, adapted
-into the `local_service` package. There are no runtime third-party dependencies.
+The controller is the `local_service` package. There are no runtime third-party
+dependencies.
 The Mac worker is loopback-only and always uses preview mode; it never enables
 IR transmission or reads the Pi's token.
 
