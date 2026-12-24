@@ -32,9 +32,6 @@
   --print-ink: #000;
   --print-paper: #fff;
   --ar-accent: #c2622d;
-  --ar-accent-ink: #ffffff;
-  --ar-info-bg: #e3ecf8;
-  --ar-info: #2d62a8;
   --jumper-red: #d23a2c;
   --jumper-orange: #e8822a;
   --jumper-yellow: #e6c229;
@@ -74,9 +71,6 @@
     --code-bg: #212528;
     --pin-ink: #111;
     --ar-accent: #e07a43;
-    --ar-accent-ink: #1a1310;
-    --ar-info-bg: #1e2b3e;
-    --ar-info: #8db5ef;
     --jumper-red: #e8624f;
     --jumper-orange: #f0974a;
     --jumper-yellow: #edd05a;

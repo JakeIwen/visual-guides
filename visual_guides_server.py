@@ -219,11 +219,7 @@ class AcIrHandler(BaseHTTPRequestHandler):
         return parsed.scheme in {"http", "https"} and parsed.netloc == host and parsed.path == ""
 
     def _serve_static(self, requested_path: str, send_body: bool) -> None:
-        aliases = {"/": "index.html", "/guides/air-conditioner.html": "guides/air-conditioner.html"}
-        relative = aliases.get(requested_path)
-        if relative is None:
-            decoded = unquote(requested_path).lstrip("/")
-            relative = decoded
+        relative = "index.html" if requested_path == "/" else unquote(requested_path).lstrip("/")
         candidate = (self.app.config.static_root / relative).resolve()
         try:
             candidate.relative_to(self.app.config.static_root)
