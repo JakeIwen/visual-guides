@@ -149,6 +149,18 @@ directories are reported and left alone. A pruning error is a warning: the
 deployment stands, and the next one retries. `check` reports how many releases
 exist and which ones a deploy would prune, without deleting any.
 
+"Most recently applied" goes by the time of the attempt, so a release that failed
+its health check stays on disk and can take the third place after the next good
+deployment. `current` and `previous` are kept either way.
+
+`apply` holds a lock on the Pi (`/run/visual-guides-deploy.lock`) and does not wait
+for it: a second `apply` started meanwhile fails with `another deployment is
+running` and changes nothing. Rerun it once the first has finished. `check` and
+`status` do not take the lock.
+
+`check`, `status` and `apply` all refuse a layout where a symlink replaces the
+deployment directory, `releases`, any parent directory or a linked release.
+
 The base unit starts in preview mode. An explicitly installed hardware drop-in
 survives routine deployments; use the setup controller to deactivate it. The
 service listens on port 8791 on IPv4 interfaces, so the docs are readable on LAN

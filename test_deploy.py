@@ -227,13 +227,18 @@ class PruneTests(InstalledProjectCase):
     def names(self, root):
         return {path.name for path in (root / "releases").iterdir()}
 
+    def contents(self, root, names=None):
+        """Snapshot each named release entry, or all of them."""
+        return {name: snapshot(root / "releases" / name) for name in names or self.names(root)}
+
     @needs_descriptor_delete
     def test_unchanged_deploy_prunes_all_but_links_and_newest_other(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
+            survivors = self.contents(root, [manifest["release"], OLD_PREVIOUS, OTHERS[-1]])
             links = (root / "current").readlink(), (root / "previous").readlink()
             report = self.remote("apply", manifest)["prune"]
             # The linked releases are the oldest here and still survive.
-            self.assertEqual(self.names(root), {manifest["release"], OLD_PREVIOUS, OTHERS[-1]})
+            self.assertEqual(self.contents(root), survivors)
             self.assertEqual(((root / "current").readlink(), (root / "previous").readlink()), links)
             self.assertEqual(report["pruned"], sorted(OTHERS[:-1]))
             self.assertEqual(set(report["kept"]), self.names(root))
@@ -243,9 +248,12 @@ class PruneTests(InstalledProjectCase):
     def test_changed_deploy_keeps_new_current_and_rollback_target(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             changed, archive = self.new_release(root)
+            survivors = self.contents(root, [manifest["release"], OTHERS[-1]])
             preview = self.remote("check", changed)["prune"]
             report = self.remote("apply", changed, archive)["prune"]
-            self.assertEqual(self.names(root), {changed["release"], manifest["release"], OTHERS[-1]})
+            self.assertEqual(self.names(root), {changed["release"], *survivors})
+            self.assertEqual(self.contents(root, survivors), survivors)
+            deploy.verify_release(root / "releases" / changed["release"], changed)
             self.assertEqual(os.readlink(root / "current"), f"releases/{changed['release']}")
             self.assertEqual(os.readlink(root / "previous"), f"releases/{manifest['release']}")
             self.assertEqual(preview["would_prune"], report["pruned"])
@@ -269,27 +277,75 @@ class PruneTests(InstalledProjectCase):
 
     def test_failed_deploy_prunes_nothing(self):
         with self.pi(*OTHERS) as (_manifest, root, health):
-            before = self.names(root)
+            before = self.contents(root)
+            links = os.readlink(root / "current"), os.readlink(root / "previous")
             changed, archive = self.new_release(root)
             health.return_value = False
             with self.assertRaisesRegex(RuntimeError, "restored previous state"):
                 self.remote("apply", changed, archive)
-            self.assertLessEqual(before, self.names(root))
+            self.assertEqual(self.contents(root, before), before)
+            self.assertEqual((os.readlink(root / "current"), os.readlink(root / "previous")), links)
 
-    def test_check_deletes_nothing(self):
+    def test_check_changes_nothing(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
-            before = sorted(root.rglob("*"))
+            before = snapshot(root.parent)
             report = self.remote("check", manifest)["prune"]
-            self.assertEqual(sorted(root.rglob("*")), before)
+            self.assertEqual(snapshot(root.parent), before)
             self.assertEqual((report["found"], report["would_prune"]), (6, sorted(OTHERS[:-1])))
 
     @needs_descriptor_delete
     def test_within_limit_is_a_no_op(self):
         for others in ((), OTHERS[:1]):
             with self.subTest(others=others), self.pi(*others) as (manifest, root, _health):
-                before = self.names(root)
+                before = snapshot(root)
                 self.assertEqual(self.remote("apply", manifest)["prune"]["pruned"], [])
-                self.assertEqual(self.names(root), before)
+                self.assertEqual(snapshot(root), before)
+
+    @needs_descriptor_delete
+    def test_missing_previous_leaves_room_for_two_others(self):
+        with self.pi(*OTHERS) as (manifest, root, _health):
+            (root / "previous").unlink()
+            (root / "releases" / OLD_PREVIOUS).rmdir()
+            survivors = self.contents(root, [manifest["release"], *OTHERS[-2:]])
+            preview = self.remote("check", manifest)["prune"]
+            report = self.remote("apply", manifest)["prune"]
+            self.assertEqual(self.contents(root), survivors)
+            self.assertFalse(os.path.lexists(root / "previous"))
+            self.assertEqual(report["pruned"], sorted(OTHERS[:-2]))
+            self.assertEqual(preview["would_prune"], report["pruned"])
+
+    @needs_descriptor_delete
+    def test_first_deployment_has_nothing_to_prune(self):
+        with self.pi() as (_manifest, root, _health):
+            shutil.rmtree(root)
+            deploy.UNIT_PATH.unlink()
+            changed, archive = self.new_release(root)
+            preview = self.remote("check", changed)["prune"]
+            self.assertEqual((preview["found"], preview["would_prune"], preview["would_keep"]),
+                             (0, [], [changed["release"]]))
+            self.assertFalse(root.exists())
+            result = self.remote("apply", changed, archive)
+            self.assertIsNone(result["previous"])
+            self.assertEqual((result["prune"]["kept"], result["prune"]["pruned"]), ([changed["release"]], []))
+
+    def test_malformed_links_are_refused_untouched(self):
+        targets = {
+            "outside": "../outside", "absolute": f"/releases/{OLD_PREVIOUS}", "short id": "releases/abc",
+            "climbing": f"releases/../releases/{OLD_PREVIOUS}", "nested": f"releases/{OLD_PREVIOUS}/static",
+            "other folder": f"saved/{OLD_PREVIOUS}", "empty id": "releases/",
+            "missing": "releases/" + "0" * 24, "regular file": None,
+        }
+        for link in ("current", "previous"):
+            for label, target in targets.items():
+                with self.subTest(link, target=label), self.pi(*OTHERS) as (manifest, root, _health):
+                    (root / link).unlink()
+                    (root / link).write_text("x") if target is None else (root / link).symlink_to(target)
+                    deploy.DEPLOY_LOCK.touch()
+                    before = snapshot(root.parent)
+                    for mode in ("check", "apply"):
+                        with self.assertRaisesRegex(ValueError, "refusing|target is missing"):
+                            self.remote(mode, manifest)
+                    self.assertEqual(snapshot(root.parent), before)
 
     @needs_descriptor_delete
     def test_unrecognised_entries_and_symlinks_are_left_alone(self):
@@ -305,11 +361,13 @@ class PruneTests(InstalledProjectCase):
             (releases / "backup").mkdir()
             (releases / ("A" * 24)).mkdir()
             strangers = self.names(root) - {*OTHERS, OLD_PREVIOUS, manifest["release"]}
+            survivors = self.contents(root, [*strangers, OTHERS[-1], OLD_PREVIOUS, manifest["release"]])
+            before = snapshot(outside)
             report = self.remote("apply", manifest)["prune"]
             self.assertEqual(set(report["unrecognised"]), strangers)
             self.assertEqual(len(strangers), 6)
-            self.assertLessEqual(strangers, self.names(root))
-            self.assertEqual((outside / "keep.txt").read_text(), "keep\n")
+            self.assertEqual(self.contents(root), survivors)
+            self.assertEqual(snapshot(outside), before)
             self.assertEqual(report["pruned"], sorted(OTHERS[:-1]))
 
     @needs_descriptor_delete
@@ -321,19 +379,21 @@ class PruneTests(InstalledProjectCase):
             oldest = root / "releases" / OTHERS[0]
             (oldest / "link").symlink_to(outside)
             os.utime(oldest, (1, 1))
+            before = snapshot(outside)
             self.assertIn(OTHERS[0], self.remote("apply", manifest)["prune"]["pruned"])
-            self.assertTrue((outside / "keep.txt").is_file())
+            self.assertEqual(snapshot(outside), before)
 
     @needs_descriptor_delete
     def test_interrupted_prune_is_finished_by_the_next_deploy(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
+            survivors = self.contents(root, [manifest["release"], OLD_PREVIOUS, OTHERS[-1]])
             with mock.patch("shutil.rmtree", side_effect=OSError("card error")):
                 report = self.remote("apply", manifest)["prune"]
             self.assertEqual(sorted(report["failed"]), sorted(OTHERS[:-1]))
             self.assertEqual(report["pruned"], [])
             self.assertFalse(self.names(root) & set(OTHERS[:-1]))
             self.remote("apply", manifest)
-            self.assertEqual(self.names(root), {manifest["release"], OLD_PREVIOUS, OTHERS[-1]})
+            self.assertEqual(self.contents(root), survivors)
 
     def test_redirected_layout_is_refused_untouched(self):
         def redirect(path, root):
@@ -478,10 +538,10 @@ class PruneTests(InstalledProjectCase):
 
     def test_concurrent_deployment_is_refused(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
-            before = self.names(root)
+            before = snapshot(root)
             with deploy.deployment_lock(), self.assertRaisesRegex(RuntimeError, "another deployment"):
                 self.remote("apply", manifest)
-            self.assertEqual(self.names(root), before)
+            self.assertEqual(snapshot(root), before)
 
     def test_mac_side_prints_the_outcome(self):
         def report(**fields):
