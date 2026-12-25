@@ -12,7 +12,7 @@ and begin in observation mode after every mwan3 or firewall-backend upgrade.
 
 Version 0.2.0-r1 is a local release candidate awaiting maintainer review and
 validation. No package repository or formal release has been published.
-Maintainer: Jacob Iwen <lionfeatherdev@gmail.com>.
+Maintainer: Jacob Iwen.
 See [candidate validation](docs/validation.md) for the checks actually performed
 and the remaining hardware and IPv6 coverage gaps.
 
