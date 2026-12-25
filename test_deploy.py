@@ -432,6 +432,50 @@ class PruneTests(InstalledProjectCase):
             self.assertIn("cannot delete", self.remote("apply", manifest)["prune"]["error"])
             self.assertEqual(snapshot(root), before)
 
+    def test_reuse_target_must_be_a_real_directory(self):
+        def external(release, changed, archive):
+            outside = release.parents[2] / "outside"
+            deploy.extract_release(io.BytesIO(archive), changed, outside)
+            os.utime(outside, (1, 1))
+            release.symlink_to(outside)
+
+        def dangling(release, _changed, _archive):
+            release.symlink_to(release.parents[2] / "absent")
+
+        def regular_file(release, _changed, _archive):
+            release.write_text("not a release\n")
+
+        for plant in (external, dangling, regular_file):
+            for mode in ("check", "apply"):
+                with self.subTest(plant.__name__, mode=mode), self.pi(*OTHERS) as (_manifest, root, _health):
+                    changed, archive = self.new_release(root)
+                    plant(root / "releases" / changed["release"], changed, archive)
+                    deploy.DEPLOY_LOCK.touch()
+                    before = snapshot(root.parent)
+                    with self.assertRaisesRegex(ValueError, "refusing symlinked"):
+                        self.remote(mode, changed, archive)
+                    self.assertEqual(snapshot(root.parent), before)
+
+    def test_reuse_target_replaced_after_inspection_is_not_touched(self):
+        with self.pi(*OTHERS) as (_manifest, root, _health):
+            changed, archive = self.new_release(root)
+            outside, inspect = root.parent / "outside", deploy.inspect_remote
+            deploy.extract_release(io.BytesIO(archive), changed, outside)
+            os.utime(outside, (1, 1))
+            before = snapshot(outside)
+
+            def inspect_then_plant(manifest):
+                state = inspect(manifest)
+                (root / "releases" / changed["release"]).symlink_to(outside)
+                return state
+
+            links = os.readlink(root / "current"), os.readlink(root / "previous")
+            with mock.patch.object(deploy, "inspect_remote", inspect_then_plant), \
+                    self.assertRaisesRegex(ValueError, "refusing symlinked"):
+                self.remote("apply", changed, archive)
+            self.assertEqual(snapshot(outside), before)
+            self.assertEqual((os.readlink(root / "current"), os.readlink(root / "previous")), links)
+
     def test_concurrent_deployment_is_refused(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             before = self.names(root)

@@ -8,7 +8,7 @@ edits boot configuration, or reboots the Pi.
 """
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import errno
 import fcntl
 import hashlib
@@ -204,10 +204,16 @@ def link_release(link, root, releases):
     return release
 
 
-def installed_links():
-    """Return the current and previous link targets, or None for each absent one."""
+def installed_links(manifest=None):
+    """Return the current and previous link targets, or None for each absent one.
+
+    Also refuses a manifest whose release id is taken by anything but a directory.
+    """
     try:
-        with open_deployment() as (current, previous, _releases):
+        with open_deployment() as (current, previous, releases):
+            if manifest:
+                with suppress(FileNotFoundError):
+                    os.close(open_child(manifest["release"], releases))
             return tuple(release and f"releases/{release}" for release in (current, previous))
     except FileNotFoundError:
         if os.path.lexists(CURRENT) or os.path.lexists(PREVIOUS):
@@ -243,7 +249,7 @@ def inspect_remote(manifest=None):
         unexpected = sorted(path.name for path in ROOT.iterdir() if path.name not in allowed)
         if unexpected or (any(ROOT.iterdir()) and not OWNER_MARKER.is_file()):
             raise ValueError("refusing pre-existing unmanaged deployment root")
-    current, previous = installed_links()
+    current, previous = installed_links(manifest)
     unit_sha = regular_sha(UNIT_PATH)
     active = systemctl("is-active", UNIT_NAME, check=False).stdout.strip()
     enabled = systemctl("is-enabled", UNIT_NAME, check=False).stdout.strip()
@@ -388,9 +394,10 @@ def apply_release(manifest):
         return before
     prior_unit = UNIT_PATH.read_bytes() if before["unit_sha256"] else None
     release = RELEASES / manifest["release"]
-    if release.exists():
-        verify_release(release, manifest)
-        os.utime(release)  # Pruning orders releases by last apply.
+    if os.path.lexists(release):
+        with open_directory(release) as descriptor:
+            verify_release(release, manifest)
+            os.utime(descriptor)  # Pruning orders releases by last apply.
     else:
         RELEASES.mkdir(parents=True, exist_ok=True, mode=0o755)
         incoming = RELEASES / ("." + manifest["release"] + f".{os.getpid()}.incoming")
