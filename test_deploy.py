@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -19,12 +20,27 @@ OLD_PREVIOUS = "b" * 24
 # Oldest first.
 OTHERS = tuple(digit * 24 for digit in "4213")
 
+needs_descriptor_delete = unittest.skipUnless(
+    deploy.CAN_PRUNE, "descriptor-anchored deletion needs Python 3.11 or newer")
+
+
+def snapshot(path):
+    """Record the type, mtime and content of a directory and everything in it."""
+    entries = {}
+    for entry in (path, *path.rglob("*")):
+        content = (os.readlink(entry) if entry.is_symlink()
+                   else entry.read_bytes() if entry.is_file() else None)
+        info = entry.lstat()
+        entries[entry.relative_to(path).as_posix()] = (info.st_mode, info.st_mtime_ns, content)
+    return entries
+
 
 class InstalledProjectCase(unittest.TestCase):
     @contextmanager
     def installed_project(self):
         with tempfile.TemporaryDirectory() as directory:
-            workspace = Path(directory)
+            # macOS temporary paths pass through a symlink, which the deployer refuses.
+            workspace = Path(directory).resolve()
             source = workspace / "source"
             source.mkdir()
             (source / "app.py").write_text("pass\n")
@@ -211,6 +227,7 @@ class PruneTests(InstalledProjectCase):
     def names(self, root):
         return {path.name for path in (root / "releases").iterdir()}
 
+    @needs_descriptor_delete
     def test_unchanged_deploy_prunes_all_but_links_and_newest_other(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             links = (root / "current").readlink(), (root / "previous").readlink()
@@ -222,6 +239,7 @@ class PruneTests(InstalledProjectCase):
             self.assertEqual(set(report["kept"]), self.names(root))
             self.assertEqual((report["limit"], report["found"], report["failed"]), (3, 6, {}))
 
+    @needs_descriptor_delete
     def test_changed_deploy_keeps_new_current_and_rollback_target(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             changed, archive = self.new_release(root)
@@ -233,6 +251,7 @@ class PruneTests(InstalledProjectCase):
             self.assertEqual(preview["would_prune"], report["pruned"])
             self.assertEqual(preview["would_keep"], report["kept"])
 
+    @needs_descriptor_delete
     def test_reapplied_release_counts_as_recent(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             changed, archive = self.new_release(root)
@@ -264,6 +283,7 @@ class PruneTests(InstalledProjectCase):
             self.assertEqual(sorted(root.rglob("*")), before)
             self.assertEqual((report["found"], report["would_prune"]), (6, sorted(OTHERS[:-1])))
 
+    @needs_descriptor_delete
     def test_within_limit_is_a_no_op(self):
         for others in ((), OTHERS[:1]):
             with self.subTest(others=others), self.pi(*others) as (manifest, root, _health):
@@ -271,6 +291,7 @@ class PruneTests(InstalledProjectCase):
                 self.assertEqual(self.remote("apply", manifest)["prune"]["pruned"], [])
                 self.assertEqual(self.names(root), before)
 
+    @needs_descriptor_delete
     def test_unrecognised_entries_and_symlinks_are_left_alone(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             outside = root.parent / "outside"
@@ -291,6 +312,7 @@ class PruneTests(InstalledProjectCase):
             self.assertEqual((outside / "keep.txt").read_text(), "keep\n")
             self.assertEqual(report["pruned"], sorted(OTHERS[:-1]))
 
+    @needs_descriptor_delete
     def test_symlink_inside_a_pruned_release_is_not_followed(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             outside = root.parent / "outside"
@@ -302,6 +324,7 @@ class PruneTests(InstalledProjectCase):
             self.assertIn(OTHERS[0], self.remote("apply", manifest)["prune"]["pruned"])
             self.assertTrue((outside / "keep.txt").is_file())
 
+    @needs_descriptor_delete
     def test_interrupted_prune_is_finished_by_the_next_deploy(self):
         with self.pi(*OTHERS) as (manifest, root, _health):
             with mock.patch("shutil.rmtree", side_effect=OSError("card error")):
@@ -312,24 +335,102 @@ class PruneTests(InstalledProjectCase):
             self.remote("apply", manifest)
             self.assertEqual(self.names(root), {manifest["release"], OLD_PREVIOUS, OTHERS[-1]})
 
-    def test_untrusted_layout_refuses_to_prune_without_failing_the_deploy(self):
-        def current_through_symlink(root):
-            release = root / os.readlink(root / "current")
-            release.rename(root.parent / "elsewhere")
-            release.symlink_to(root.parent / "elsewhere")
+    def test_redirected_layout_is_refused_untouched(self):
+        def redirect(path, root):
+            path.rename(root.parent / "saved")
+            path.symlink_to(root.parent / "saved")
 
-        def releases_symlink(root):
-            (root / "releases").rename(root.parent / "elsewhere")
-            (root / "releases").symlink_to(root.parent / "elsewhere")
+        def through_ancestor(root):
+            alias = root.parent / "alias"
+            alias.symlink_to(root.parent)
+            paths = {name: alias / getattr(deploy, name).relative_to(root.parent)
+                     for name in ("ROOT", "RELEASES", "CURRENT", "PREVIOUS", "OWNER_MARKER")}
+            patched = mock.patch.multiple(deploy, **paths)
+            patched.start()
+            self.addCleanup(patched.stop)
 
-        for tamper in (current_through_symlink, releases_symlink):
-            with self.subTest(tamper.__name__), self.pi(*OTHERS) as (manifest, root, _health):
-                tamper(root)
-                before = self.names(root)
+        tampers = {
+            "root": lambda root: redirect(root, root),
+            "releases": lambda root: redirect(root / "releases", root),
+            "current release": lambda root: redirect(root / os.readlink(root / "current"), root),
+            "ancestor": through_ancestor,
+        }
+        for label, tamper in tampers.items():
+            for mode in ("check", "apply"):
+                with self.subTest(label, mode=mode), self.pi(*OTHERS) as (manifest, root, _health):
+                    tamper(root)
+                    deploy.DEPLOY_LOCK.touch()
+                    before = snapshot(root.parent)
+                    with self.assertRaisesRegex(ValueError, "refusing symlinked"):
+                        self.remote(mode, manifest)
+                    self.assertEqual(snapshot(root.parent), before)
+                    self.doCleanups()
+
+    def saved_deployment(self, root):
+        """Copy the deployment aside, as a target an attacker could redirect to."""
+        saved = root.parent / "saved"
+        shutil.copytree(root, saved, symlinks=True)
+        return saved
+
+    @needs_descriptor_delete
+    def test_root_redirected_after_the_deploy_is_not_pruned(self):
+        with self.pi(*OTHERS) as (manifest, root, _health):
+            saved = self.saved_deployment(root)
+            before, apply = snapshot(saved), deploy.apply_release
+
+            def apply_then_redirect(verified):
+                result = apply(verified)
+                root.rename(root.parent / "moved")
+                root.symlink_to(saved)
+                return result
+
+            with mock.patch.object(deploy, "apply_release", apply_then_redirect):
                 result = self.remote("apply", manifest)
-                self.assertIn("ValueError", result["prune"]["error"])
-                self.assertEqual(result["current"], f"releases/{manifest['release']}")
-                self.assertEqual(self.names(root), before)
+            self.assertEqual(snapshot(saved), before)
+            self.assertIn("refusing symlinked", result["prune"]["error"])
+            self.assertEqual(result["current"], f"releases/{manifest['release']}")
+
+    @needs_descriptor_delete
+    def test_releases_swapped_during_the_prune_cannot_redirect_it(self):
+        with self.pi(*OTHERS) as (manifest, root, _health):
+            saved = self.saved_deployment(root)
+            before, scan = snapshot(saved), deploy.scan_releases
+
+            def scan_then_swap(*args):
+                found = scan(*args)
+                (root / "releases").rename(root / "moved")
+                (root / "releases").symlink_to(saved / "releases")
+                return found
+
+            with mock.patch.object(deploy, "scan_releases", scan_then_swap):
+                report = self.remote("apply", manifest)["prune"]
+            self.assertEqual(snapshot(saved), before)
+            # The validated directory is pruned wherever it was moved to.
+            self.assertEqual(report["pruned"], sorted(OTHERS[:-1]))
+            self.assertEqual({path.name for path in (root / "moved").iterdir()},
+                             {manifest["release"], OLD_PREVIOUS, OTHERS[-1]})
+
+    @needs_descriptor_delete
+    def test_prune_requires_current_to_be_the_verified_release(self):
+        with self.pi(*OTHERS) as (manifest, root, _health):
+            apply = deploy.apply_release
+
+            def apply_then_relink(verified):
+                result = apply(verified)
+                deploy.replace_link(root / "current", f"releases/{OTHERS[0]}")
+                return result
+
+            before = snapshot(root / "releases")
+            with mock.patch.object(deploy, "apply_release", apply_then_relink):
+                report = self.remote("apply", manifest)["prune"]
+            self.assertIn("not the release just verified", report["error"])
+            self.assertEqual(snapshot(root / "releases"), before)
+
+    def test_python_without_descriptor_deletes_does_not_prune(self):
+        with self.pi(*OTHERS) as (manifest, root, _health), mock.patch.object(deploy, "CAN_PRUNE", False):
+            before = snapshot(root)
+            self.assertIn("cannot delete", self.remote("apply", manifest)["prune"]["error"])
+            self.assertEqual(snapshot(root), before)
 
     def test_concurrent_deployment_is_refused(self):
         with self.pi(*OTHERS) as (manifest, root, _health):

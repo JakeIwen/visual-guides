@@ -9,6 +9,7 @@ edits boot configuration, or reboots the Pi.
 
 import argparse
 from contextlib import contextmanager
+import errno
 import fcntl
 import hashlib
 import io
@@ -19,6 +20,7 @@ import pwd
 import re
 import secrets
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
@@ -43,6 +45,8 @@ RELEASE_ID = r"[0-9a-f]{24}"
 # current, previous, then the most recently applied others.
 KEEP_RELEASES = 3
 PRUNING_NAME = rf"\.{RELEASE_ID}\.pruning"
+# rmtree takes dir_fd from Python 3.11; the Pi runs 3.11.
+CAN_PRUNE = sys.version_info >= (3, 11) and shutil.rmtree.avoids_symlink_attacks
 STATIC_SUFFIXES = {".css", ".gif", ".html", ".ico", ".jpeg", ".jpg", ".js", ".json", ".png", ".svg", ".txt", ".webp"}
 
 
@@ -140,18 +144,75 @@ def safe_manifest(raw):
     return manifest
 
 
-def link_release(path):
-    if not path.is_symlink():
-        if path.exists():
-            raise ValueError(f"refusing unmanaged path: {path}")
+def open_child(name, parent):
+    """Open one directory entry, refusing a symlink or anything not a directory."""
+    try:
+        return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise ValueError(f"refusing symlinked or non-directory path component: {name}") from error
+        raise
+
+
+@contextmanager
+def open_directory(path):
+    """Yield a descriptor reached from / without following any symlink."""
+    descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for name in path.parts[1:]:
+            child = open_child(name, descriptor)
+            os.close(descriptor)
+            descriptor = child
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+@contextmanager
+def open_deployment():
+    """Yield the current id, previous id and a descriptor for the releases directory.
+
+    The pi account can replace entries under its home, so the links and every
+    later listing, rename and delete go through one descriptor chain: swapping a
+    path afterwards cannot redirect them. Raises FileNotFoundError before the
+    first deployment.
+    """
+    with open_directory(ROOT) as root:
+        releases = open_child(RELEASES.name, root)
+        try:
+            yield (link_release(CURRENT.name, root, releases),
+                   link_release(PREVIOUS.name, root, releases), releases)
+        finally:
+            os.close(releases)
+
+
+def link_release(link, root, releases):
+    """Return the release id a managed link names, or None when it is absent."""
+    try:
+        info = os.stat(link, dir_fd=root, follow_symlinks=False)
+    except FileNotFoundError:
         return None
-    target = os.readlink(path)
-    if not re.fullmatch(f"releases/{RELEASE_ID}", target):
-        raise ValueError(f"refusing foreign release link: {path}")
-    release = ROOT / target
-    if not release.is_dir():
-        raise ValueError(f"release link target is missing: {path}")
-    return target
+    if not stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"refusing unmanaged path: {link}")
+    folder, _, release = os.readlink(link, dir_fd=root).partition("/")
+    if folder != RELEASES.name or not re.fullmatch(RELEASE_ID, release):
+        raise ValueError(f"refusing foreign release link: {link}")
+    try:
+        os.close(open_child(release, releases))
+    except FileNotFoundError as error:
+        raise ValueError(f"release link target is missing: {link}") from error
+    return release
+
+
+def installed_links():
+    """Return the current and previous link targets, or None for each absent one."""
+    try:
+        with open_deployment() as (current, previous, _releases):
+            return tuple(release and f"releases/{release}" for release in (current, previous))
+    except FileNotFoundError:
+        if os.path.lexists(CURRENT) or os.path.lexists(PREVIOUS):
+            raise ValueError("release link without a releases directory") from None
+        return None, None
 
 
 def regular_sha(path):
@@ -182,8 +243,7 @@ def inspect_remote(manifest=None):
         unexpected = sorted(path.name for path in ROOT.iterdir() if path.name not in allowed)
         if unexpected or (any(ROOT.iterdir()) and not OWNER_MARKER.is_file()):
             raise ValueError("refusing pre-existing unmanaged deployment root")
-    current = link_release(CURRENT)
-    previous = link_release(PREVIOUS)
+    current, previous = installed_links()
     unit_sha = regular_sha(UNIT_PATH)
     active = systemctl("is-active", UNIT_NAME, check=False).stdout.strip()
     enabled = systemctl("is-enabled", UNIT_NAME, check=False).stdout.strip()
@@ -339,7 +399,6 @@ def apply_release(manifest):
             os.rename(incoming, release)
         finally:
             if incoming.exists():
-                import shutil
                 shutil.rmtree(incoming)
     account = pwd.getpwnam("pi")
     os.chown(ROOT, account.pw_uid, account.pw_gid)
@@ -372,34 +431,19 @@ def apply_release(manifest):
     return inspect_remote(manifest)
 
 
-def linked_release(link):
-    """Return the release id a managed link names, or None when it is absent."""
-    target = link_release(link)
-    if target is None:
-        return None
-    name = PurePosixPath(target).name
-    if link.resolve(strict=True) != RELEASES.resolve(strict=True) / name:
-        raise ValueError(f"release link leaves the releases directory: {link}")
-    return name
-
-
-def scan_releases():
+def scan_releases(releases):
     """Return {release id: mtime}, interrupted prunes, and entries to leave alone."""
     applied, unfinished, unrecognised = {}, [], []
-    if not os.path.lexists(RELEASES):
-        return applied, unfinished, unrecognised
-    if not stat.S_ISDIR(RELEASES.lstat().st_mode):
-        raise ValueError(f"refusing non-directory releases path: {RELEASES}")
-    for path in sorted(RELEASES.iterdir()):
-        info = path.lstat()
+    for name in sorted(os.listdir(releases)):
+        info = os.stat(name, dir_fd=releases, follow_symlinks=False)
         if not stat.S_ISDIR(info.st_mode):
-            unrecognised.append(path.name)
-        elif re.fullmatch(RELEASE_ID, path.name):
-            applied[path.name] = info.st_mtime_ns
-        elif re.fullmatch(PRUNING_NAME, path.name):
-            unfinished.append(path.name)
+            unrecognised.append(name)
+        elif re.fullmatch(RELEASE_ID, name):
+            applied[name] = info.st_mtime_ns
+        elif re.fullmatch(PRUNING_NAME, name):
+            unfinished.append(name)
         else:
-            unrecognised.append(path.name)
+            unrecognised.append(name)
     return applied, unfinished, unrecognised
 
 
@@ -414,46 +458,47 @@ def surplus_releases(applied, current, previous):
     return sorted(others[max(0, KEEP_RELEASES - len(linked)):])
 
 
-def remove_release(name):
-    import shutil
-    releases = RELEASES.resolve(strict=True)
-    path = releases / name
-    if not re.fullmatch(f"{RELEASE_ID}|{PRUNING_NAME}", name) or path.resolve() != path:
-        raise ValueError("refusing to prune outside the managed releases")
+def remove_release(name, releases):
+    """Delete one scanned entry of the open releases directory."""
     if re.fullmatch(RELEASE_ID, name):
         # Renaming first means an interrupted delete never leaves a partial tree
         # under a release id, where it would block redeploying that release.
-        pruning = releases / f".{name}.pruning"
+        pruning = f".{name}.pruning"
         try:
-            os.rename(path, pruning)
+            os.rename(name, pruning, src_dir_fd=releases, dst_dir_fd=releases)
         except FileNotFoundError:
             return
-        path = pruning
-    shutil.rmtree(path)
+        name = pruning
+    shutil.rmtree(name, dir_fd=releases)
 
 
-def prune_releases():
-    """Delete surplus releases. Call only after the current release is verified."""
-    current, previous = linked_release(CURRENT), linked_release(PREVIOUS)
-    if current is None:
-        raise ValueError("refusing to prune without a current release")
-    applied, unfinished, unrecognised = scan_releases()
-    surplus = surplus_releases(applied, current, previous)
-    pruned, failed = [], {}
-    for name in [*unfinished, *surplus]:
-        try:
-            remove_release(name)
-            pruned.append(name)
-        except (OSError, ValueError) as error:
-            failed[name] = str(error)
+def prune_releases(verified):
+    """Delete surplus releases. Call only after ``verified`` is active and healthy."""
+    if not CAN_PRUNE:
+        raise RuntimeError("this Python cannot delete through a directory descriptor")
+    with open_deployment() as (current, previous, releases):
+        if current != verified:
+            raise ValueError("refusing to prune: current is not the release just verified")
+        applied, unfinished, unrecognised = scan_releases(releases)
+        surplus = surplus_releases(applied, current, previous)
+        pruned, failed = [], {}
+        for name in [*unfinished, *surplus]:
+            try:
+                remove_release(name, releases)
+                pruned.append(name)
+            except OSError as error:
+                failed[name] = str(error)
     return {"limit": KEEP_RELEASES, "found": len(applied), "pruned": pruned, "failed": failed,
             "kept": sorted(applied.keys() - set(surplus)), "unrecognised": unrecognised}
 
 
 def preview_prune(manifest):
     """Report what applying this manifest would prune, changing nothing."""
-    current, previous = linked_release(CURRENT), linked_release(PREVIOUS)
-    applied, unfinished, unrecognised = scan_releases()
+    try:
+        with open_deployment() as (current, previous, releases):
+            applied, unfinished, unrecognised = scan_releases(releases)
+    except FileNotFoundError:
+        current, previous, applied, unfinished, unrecognised = None, None, {}, [], []
     found = len(applied)
     if manifest["release"] != current:
         current, previous = manifest["release"], current or previous
@@ -507,7 +552,7 @@ def remote_apply(manifest):
         result = apply_release(manifest)
         # apply_release raises unless this release is active and healthy, so a
         # failed or rolled-back deployment never gets here.
-        return {**result, "prune": prune_report(prune_releases)}
+        return {**result, "prune": prune_report(prune_releases, manifest["release"])}
 
 
 UNIT_TEMPLATE = """[Unit]
