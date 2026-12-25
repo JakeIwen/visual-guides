@@ -34,6 +34,7 @@ OWNER_MARKER = ROOT / ".managed-by-visual-guides-deploy"
 UNIT_NAME = "visual-guides.service"
 PORT = 8791
 MAX_ARCHIVE = 32 * 1024 * 1024
+RELEASE_ID = r"[0-9a-f]{24}"
 STATIC_SUFFIXES = {".css", ".gif", ".html", ".ico", ".jpeg", ".jpg", ".js", ".json", ".png", ".svg", ".txt", ".webp"}
 
 
@@ -114,7 +115,7 @@ def run_ssh(target, mode, *, stdin=b"", manifest=None):
 
 def safe_manifest(raw):
     manifest = json.loads(raw) if isinstance(raw, str) else raw
-    if manifest.get("schema") != 1 or not re.fullmatch(r"[0-9a-f]{24}", manifest.get("release", "")):
+    if manifest.get("schema") != 1 or not re.fullmatch(RELEASE_ID, manifest.get("release", "")):
         raise ValueError("invalid release manifest")
     unsigned = {key: value for key, value in manifest.items() if key != "release"}
     if sha256(canonical(unsigned))[:24] != manifest["release"]:
@@ -137,7 +138,7 @@ def link_release(path):
             raise ValueError(f"refusing unmanaged path: {path}")
         return None
     target = os.readlink(path)
-    if not re.fullmatch(r"releases/[0-9a-f]{24}", target):
+    if not re.fullmatch(f"releases/{RELEASE_ID}", target):
         raise ValueError(f"refusing foreign release link: {path}")
     release = ROOT / target
     if not release.is_dir():
