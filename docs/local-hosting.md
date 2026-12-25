@@ -3,7 +3,8 @@
 Visual Guides uses `http://127.0.0.1:8792` on the Mac. It serves the checkout
 directly, so refreshing a page shows saved HTML/CSS/JS edits. Run `npm run deploy`
 after editing to validate, reload Mac Python and deploy to the Pi on port 8791.
-For Mac-only Python updates, use `npm run service:restart`.
+For Mac-only Python updates, use `npm run service:restart`. The Mac keeps no release
+directories; only the Pi does, bounded as the README's Pi deployment section says.
 
 The controller is the `local_service` package. There are no runtime third-party
 dependencies.

@@ -138,7 +138,16 @@ ownership and port. Apply transfers allowlisted code and static assets to
 switches `current`, retains `previous`, enables/restarts only
 `visual-guides.service`, and verifies health. A failed cutover restores the
 previous release/unit. No boot configuration, GPIO transmission or reboot is
-part of deployment. No old release is automatically removed.
+part of deployment.
+
+The Pi keeps at most three releases (`KEEP_RELEASES` in `deploy.py`): the ones
+`current` and `previous` link to, then the most recently applied other. After the
+new release is verified healthy, `apply` deletes the rest and reports what it
+pruned and kept. An unchanged, healthy deployment prunes too; a failed or
+rolled-back one deletes nothing. Entries in `releases/` that are not release
+directories are reported and left alone. A pruning error is a warning: the
+deployment stands, and the next one retries. `check` reports how many releases
+exist and which ones a deploy would prune, without deleting any.
 
 The base unit starts in preview mode. An explicitly installed hardware drop-in
 survives routine deployments; use the setup controller to deactivate it. The

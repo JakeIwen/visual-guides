@@ -58,7 +58,11 @@ preserve user-added links.
 gracefully restart Mac Python, apply the Pi release, verify Mac supervision.
 `npm run deploy:check` is read-only; `npm run deploy:pi` targets only the Pi.
 Reuse those paths for routine publication. A healthy unchanged Pi release must
-remain a no-op, preserving the previous-release rollback link. Static Mac edits
+remain a no-op, preserving the previous-release rollback link. Each successful Pi
+deploy, unchanged ones included, then prunes `releases/` to `KEEP_RELEASES` (3, in
+`deploy.py`): `current`, `previous` and the most recently applied other. That bound
+protects the Pi's SD card; never prune before health is verified or delete a linked
+release. The Mac serves the checkout and keeps no releases. Static Mac edits
 are visible on refresh; there is no background auto-deployer.
 
 Keep pages as plain reference tools: normal headings, content first, no hero or

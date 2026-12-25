@@ -3,10 +3,13 @@
 
 The default ``status`` and ``check`` operations are read-only. ``apply`` is the
 only mutating operation. It installs an immutable release and a fixed systemd
-unit, but never configures GPIO, edits boot configuration, or reboots the Pi.
+unit, then prunes releases beyond ``KEEP_RELEASES``; it never configures GPIO,
+edits boot configuration, or reboots the Pi.
 """
 
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import io
 import json
@@ -31,10 +34,15 @@ PREVIOUS = ROOT / "previous"
 UNIT_PATH = Path("/etc/systemd/system/visual-guides.service")
 TOKEN = Path("/home/pi/.config/visual-guides/api-token")
 OWNER_MARKER = ROOT / ".managed-by-visual-guides-deploy"
+# Under root-only /run, so a reboot clears it.
+DEPLOY_LOCK = Path("/run/visual-guides-deploy.lock")
 UNIT_NAME = "visual-guides.service"
 PORT = 8791
 MAX_ARCHIVE = 32 * 1024 * 1024
 RELEASE_ID = r"[0-9a-f]{24}"
+# current, previous, then the most recently applied others.
+KEEP_RELEASES = 3
+PRUNING_NAME = rf"\.{RELEASE_ID}\.pruning"
 STATIC_SUFFIXES = {".css", ".gif", ".html", ".ico", ".jpeg", ".jpg", ".js", ".json", ".png", ".svg", ".txt", ".webp"}
 
 
@@ -308,7 +316,7 @@ def restore_deployment(before, prior_unit):
         systemctl("stop", UNIT_NAME, check=False)
 
 
-def remote_apply(manifest):
+def apply_release(manifest):
     if sha256(UNIT_TEMPLATE.encode()) != manifest["unit_sha256"]:
         raise ValueError("embedded service unit differs from manifest")
     before = inspect_remote(manifest)
@@ -322,6 +330,7 @@ def remote_apply(manifest):
     release = RELEASES / manifest["release"]
     if release.exists():
         verify_release(release, manifest)
+        os.utime(release)  # Pruning orders releases by last apply.
     else:
         RELEASES.mkdir(parents=True, exist_ok=True, mode=0o755)
         incoming = RELEASES / ("." + manifest["release"] + f".{os.getpid()}.incoming")
@@ -363,6 +372,144 @@ def remote_apply(manifest):
     return inspect_remote(manifest)
 
 
+def linked_release(link):
+    """Return the release id a managed link names, or None when it is absent."""
+    target = link_release(link)
+    if target is None:
+        return None
+    name = PurePosixPath(target).name
+    if link.resolve(strict=True) != RELEASES.resolve(strict=True) / name:
+        raise ValueError(f"release link leaves the releases directory: {link}")
+    return name
+
+
+def scan_releases():
+    """Return {release id: mtime}, interrupted prunes, and entries to leave alone."""
+    applied, unfinished, unrecognised = {}, [], []
+    if not os.path.lexists(RELEASES):
+        return applied, unfinished, unrecognised
+    if not stat.S_ISDIR(RELEASES.lstat().st_mode):
+        raise ValueError(f"refusing non-directory releases path: {RELEASES}")
+    for path in sorted(RELEASES.iterdir()):
+        info = path.lstat()
+        if not stat.S_ISDIR(info.st_mode):
+            unrecognised.append(path.name)
+        elif re.fullmatch(RELEASE_ID, path.name):
+            applied[path.name] = info.st_mtime_ns
+        elif re.fullmatch(PRUNING_NAME, path.name):
+            unfinished.append(path.name)
+        else:
+            unrecognised.append(path.name)
+    return applied, unfinished, unrecognised
+
+
+def surplus_releases(applied, current, previous):
+    """Choose what exceeds KEEP_RELEASES; the linked releases are never surplus.
+
+    A release directory's mtime is its last apply: extraction sets it, reuse
+    refreshes it, and nothing else writes inside an immutable release.
+    """
+    linked = {current, previous} - {None}
+    others = sorted(applied.keys() - linked, key=lambda name: (applied[name], name), reverse=True)
+    return sorted(others[max(0, KEEP_RELEASES - len(linked)):])
+
+
+def remove_release(name):
+    import shutil
+    releases = RELEASES.resolve(strict=True)
+    path = releases / name
+    if not re.fullmatch(f"{RELEASE_ID}|{PRUNING_NAME}", name) or path.resolve() != path:
+        raise ValueError("refusing to prune outside the managed releases")
+    if re.fullmatch(RELEASE_ID, name):
+        # Renaming first means an interrupted delete never leaves a partial tree
+        # under a release id, where it would block redeploying that release.
+        pruning = releases / f".{name}.pruning"
+        try:
+            os.rename(path, pruning)
+        except FileNotFoundError:
+            return
+        path = pruning
+    shutil.rmtree(path)
+
+
+def prune_releases():
+    """Delete surplus releases. Call only after the current release is verified."""
+    current, previous = linked_release(CURRENT), linked_release(PREVIOUS)
+    if current is None:
+        raise ValueError("refusing to prune without a current release")
+    applied, unfinished, unrecognised = scan_releases()
+    surplus = surplus_releases(applied, current, previous)
+    pruned, failed = [], {}
+    for name in [*unfinished, *surplus]:
+        try:
+            remove_release(name)
+            pruned.append(name)
+        except (OSError, ValueError) as error:
+            failed[name] = str(error)
+    return {"limit": KEEP_RELEASES, "found": len(applied), "pruned": pruned, "failed": failed,
+            "kept": sorted(applied.keys() - set(surplus)), "unrecognised": unrecognised}
+
+
+def preview_prune(manifest):
+    """Report what applying this manifest would prune, changing nothing."""
+    current, previous = linked_release(CURRENT), linked_release(PREVIOUS)
+    applied, unfinished, unrecognised = scan_releases()
+    found = len(applied)
+    if manifest["release"] != current:
+        current, previous = manifest["release"], current or previous
+        applied.setdefault(current, 0)
+    surplus = surplus_releases(applied, current, previous)
+    return {"limit": KEEP_RELEASES, "found": found, "would_prune": [*unfinished, *surplus],
+            "would_keep": sorted(applied.keys() - set(surplus)), "unrecognised": unrecognised}
+
+
+def prune_report(operation, *args):
+    """Report any pruning error as data: it must not fail a verified deployment."""
+    try:
+        return operation(*args)
+    except Exception as error:
+        return {"limit": KEEP_RELEASES, "error": f"{type(error).__name__}: {error}"}
+
+
+def prune_summary(report):
+    if "error" in report:
+        return f"WARNING: releases were not pruned: {report['error']}"
+    if "would_prune" in report:
+        text = (f"Releases: {report['found']} on the Pi; a deploy would prune {len(report['would_prune'])}"
+                f" and keep {len(report['would_keep'])} (limit {report['limit']}).")
+    else:
+        text = (f"Releases: {report['found']} on the Pi; pruned {len(report['pruned'])}"
+                f" and kept {len(report['kept'])} (limit {report['limit']}).")
+    if report["unrecognised"]:
+        text += f"\nLeft alone, not a release: {', '.join(report['unrecognised'])}"
+    for name, error in report.get("failed", {}).items():
+        text += f"\nWARNING: could not prune {name}: {error}"
+    return text
+
+
+@contextmanager
+def deployment_lock():
+    """Keep one deployment from pruning a release another is about to activate."""
+    with DEPLOY_LOCK.open("a") as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("another deployment is running") from error
+        yield
+
+
+def remote_check(manifest):
+    return {**inspect_remote(manifest), "prune": prune_report(preview_prune, manifest)}
+
+
+def remote_apply(manifest):
+    with deployment_lock():
+        result = apply_release(manifest)
+        # apply_release raises unless this release is active and healthy, so a
+        # failed or rolled-back deployment never gets here.
+        return {**result, "prune": prune_report(prune_releases)}
+
+
 UNIT_TEMPLATE = """[Unit]
 Description=Visual wiring guides
 After=network.target
@@ -398,7 +545,8 @@ def main(argv=None):
     remote = "apply" if args.remote_apply else "check" if args.remote_check else "status" if args.remote_status else None
     if remote:
         manifest = safe_manifest(args.manifest) if args.manifest else None
-        result = remote_apply(manifest) if remote == "apply" else inspect_remote(manifest)
+        operation = {"apply": remote_apply, "check": remote_check, "status": inspect_remote}[remote]
+        result = operation(manifest)
         print(json.dumps(result, sort_keys=True))
         return
     manifest = build_manifest(PROJECT)
@@ -413,6 +561,8 @@ def main(argv=None):
         run_ssh(args.target, "check", manifest=manifest)
         result = run_ssh(args.target, "apply", stdin=make_archive(PROJECT, manifest), manifest=manifest)
     print(json.dumps({"release": manifest["release"], "remote": result}, indent=2, sort_keys=True))
+    if "prune" in result:
+        print(prune_summary(result["prune"]), file=sys.stderr)
 
 
 if __name__ == "__main__":
