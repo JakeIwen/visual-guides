@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "notes": [
-    "Coverage: 59 BetterTouchTool mappings, one live hidutil remap and 59 terminal mappings, source-checked 2026-11-04 (the four Brave rows and the hidutil remap 2026-12-07). Terminal editing is installed and conditional on a new or reloaded zsh session; existing shells need reload. Configuration verification is not a successful live-key test.",
+    "Coverage: 59 BetterTouchTool mappings, one live hidutil remap and 59 terminal mappings, source-checked 2026-11-04 (Brave tab history 2026-12-27; other Brave rows and the hidutil remap 2026-12-07). Terminal editing is installed and conditional on a new or reloaded zsh session; existing shells need reload. Configuration verification is not a successful live-key test.",
     "BTT coverage retains all 48 shortcuts and 11 typed sequences: 40 enabled, 18 conditional and one disabled. All retained rows belong to active presets and none are Trash-linked. Enabled means the saved binding is on, not that its action passed a live test.",
     "Consecutive keycaps are sequence steps; plus signs indicate a chord. Alphabetic sequence labels name physical keys, not required uppercase characters. Keyboard region selection and mouse selection are distinct; check each mapping’s conditions.",
     "Key labels use the US/macOS virtual-key convention. Hardware filters and non-US layouts remain unverified. Seven named targets exist only in inactive presets; explicit dispatch, overlapping seek thresholds and brightness conflicts remain untested. See each row’s limitations.",
@@ -733,14 +733,15 @@
       "keys": [
         "Ctrl+Shift+Tab"
       ],
-      "action": "Send Ctrl+K in Brave.",
+      "action": "Step back toward the newest tab with Quick Tabs (Ctrl+J, Switch to Newer tab).",
       "status": "enabled",
       "conditions": "",
-      "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
+      "limitations": "Saved keyboard ID 5833; device filtering and physical keypress not tested. Requires Quick Tabs on Ctrl+J. Only works while navigating older tabs.",
       "sources": [
-        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1169_build_2026112302#B88E0F69-F77D-4FE7-B108-7C79706A0D36"
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1230_build_2026120904#B88E0F69-F77D-4FE7-B108-7C79706A0D36",
+        "~/Library/Application Support/BraveSoftware/Brave-Browser/Default/Preferences#extensions.commands"
       ],
-      "verified": "2026-12-07"
+      "verified": "2026-12-27"
     },
     {
       "id": "btt-75a146e3-2687-457e-aec0-7314150872d0",
@@ -749,14 +750,15 @@
       "keys": [
         "Ctrl+Tab"
       ],
-      "action": "Send Ctrl+J in Brave.",
+      "action": "Switch to the most recently used other tab with Quick Tabs (Ctrl+K, Switch to Older tab).",
       "status": "enabled",
       "conditions": "",
-      "limitations": "Saved keyboard ID 5833; its device identity/filtering semantics were not resolved. The receiving Brave/extension command was not identified; no built-in meaning is assumed.",
+      "limitations": "Saved keyboard ID 5833; device filtering and physical keypress not tested. Requires Quick Tabs on Ctrl+K. Rapid repeats step through older tabs.",
       "sources": [
-        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1169_build_2026112302#75A146E3-2687-457E-AEC0-7314150872D0"
+        "~/Library/Application Support/BetterTouchTool/btt_data_store.version_6_1230_build_2026120904#75A146E3-2687-457E-AEC0-7314150872D0",
+        "~/Library/Application Support/BraveSoftware/Brave-Browser/Default/Preferences#extensions.commands"
       ],
-      "verified": "2026-12-07"
+      "verified": "2026-12-27"
     },
     {
       "id": "btt-43f18399-fee7-4bfd-a41b-d85c9c36d68e",
